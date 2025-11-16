@@ -27,6 +27,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private var remainingTime = 0L
     private val SPEECH_REQUEST_CODE = 100
 
+    private var isOutdoorMode = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
@@ -49,6 +51,19 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         btnPause.setOnClickListener { pauseTimer() }
         btnStop.setOnClickListener { stopTimer() }
         btnVoice.setOnClickListener { startVoiceRecognition() }
+
+        val rgMode = findViewById<RadioGroup>(R.id.rgMode)
+        val rbIndoor = findViewById<RadioButton>(R.id.rbIndoor)
+        val rbOutdoor = findViewById<RadioButton>(R.id.rbOutdoor)
+
+        rgMode.setOnCheckedChangeListener { _, checkedId ->
+            isOutdoorMode = checkedId == R.id.rbOutdoor
+            if (isOutdoorMode) {
+                Toast.makeText(this, "Tryb: Outdoor (GPS zostanie włączony przy starcie treningu)", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(this, "Tryb: Indoor", Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     override fun onResume() {
@@ -151,7 +166,18 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     // --- TYLKO WIBRACJE ---
     private fun vibrate() {
         val v = getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-        v?.vibrate(VibrationEffect.createOneShot(350, VibrationEffect.DEFAULT_AMPLITUDE))
+        if (v != null && v.hasVibrator()) {
+            Toast.makeText(this, "Wibracja!", Toast.LENGTH_SHORT).show()
+            // reszta funkcji...
+        } else {
+            Toast.makeText(this, "Brak wsparcia dla wibracji", Toast.LENGTH_SHORT).show()
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            v?.vibrate(VibrationEffect.createOneShot(800, VibrationEffect.DEFAULT_AMPLITUDE))
+        } else {
+            @Suppress("DEPRECATION")
+            v?.vibrate(350)
+        }
     }
 
     // --- KOMENDY GŁOSOWE, TTS, ETC ---

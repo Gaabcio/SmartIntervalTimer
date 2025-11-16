@@ -28,6 +28,14 @@
         android:layout_marginBottom="24dp"
         android:textColor="@android:color/holo_blue_dark"/>
 
+    <androidx.appcompat.widget.SwitchCompat
+        android:id="@+id/switchOutdoor"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Outdoor (śledzenie GPS)"
+        android:checked="false"
+        android:layout_marginBottom="16dp"/>
+
     <Button
         android:id="@+id/btnStart"
         android:text="START"
