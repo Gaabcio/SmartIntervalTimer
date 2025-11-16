@@ -1,16 +1,25 @@
 package com.example.smartintervaltimer
 
+import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.location.Location
 import android.os.*
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
+import android.view.View
 import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.SwitchCompat
+import androidx.core.app.ActivityCompat
+import com.google.android.gms.location.*
+import com.google.android.gms.maps.*
+import com.google.android.gms.maps.model.*
 import java.util.*
 
-class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
+class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapReadyCallback {
 
     private lateinit var tvPhaseInfo: TextView
     private lateinit var tvTimer: TextView
@@ -27,7 +36,21 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private var remainingTime = 0L
     private val SPEECH_REQUEST_CODE = 100
 
+    // Outdoor
     private var isOutdoorMode = false
+    private lateinit var switchOutdoor: SwitchCompat
+
+    // Map
+    private lateinit var mapView: MapView
+    private var googleMap: GoogleMap? = null
+    private val routePoints = mutableListOf<LatLng>()
+    private var fusedLocationProvider: FusedLocationProviderClient? = null
+    private var locCallback: LocationCallback? = null
+
+    companion object {
+        private const val LOCATION_REQUEST_CODE = 222
+        private const val MAPVIEW_BUNDLE_KEY = "MapViewBundleKey"
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -36,6 +59,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         tvPhaseInfo = findViewById(R.id.tvPhaseInfo)
         tvTimer = findViewById(R.id.tvTimer)
         layout = findViewById(R.id.mainLayout)
+        switchOutdoor = findViewById(R.id.switchOutdoor)
+        mapView = findViewById(R.id.mapView)
 
         val btnStart = findViewById<Button>(R.id.btnStart)
         val btnPause = findViewById<Button>(R.id.btnPause)
@@ -47,22 +72,40 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         tts = TextToSpeech(this, this)
 
+        // Obsługa trybu
+        switchOutdoor.setOnCheckedChangeListener { _, isChecked ->
+            isOutdoorMode = isChecked
+            if (isOutdoorMode) {
+                mapView.visibility = View.VISIBLE
+            } else {
+                mapView.visibility = View.GONE
+            }
+        }
+
+        // Inicjalizacja mapy
+        var mapViewBundle: Bundle? = null
+        if (savedInstanceState != null) {
+            mapViewBundle = savedInstanceState.getBundle(MAPVIEW_BUNDLE_KEY)
+        }
+        mapView.onCreate(mapViewBundle)
+        mapView.getMapAsync(this)
+
+        fusedLocationProvider = LocationServices.getFusedLocationProviderClient(this)
+
         btnStart.setOnClickListener { startTraining() }
         btnPause.setOnClickListener { pauseTimer() }
         btnStop.setOnClickListener { stopTimer() }
         btnVoice.setOnClickListener { startVoiceRecognition() }
+    }
 
-        val rgMode = findViewById<RadioGroup>(R.id.rgMode)
-        val rbIndoor = findViewById<RadioButton>(R.id.rbIndoor)
-        val rbOutdoor = findViewById<RadioButton>(R.id.rbOutdoor)
+    override fun onMapReady(gMap: GoogleMap) {
+        googleMap = gMap
+        googleMap?.uiSettings?.isZoomControlsEnabled = true
+        googleMap?.isMyLocationEnabled = false // włączamy tylko jeśli mamy zgodę
 
-        rgMode.setOnCheckedChangeListener { _, checkedId ->
-            isOutdoorMode = checkedId == R.id.rbOutdoor
-            if (isOutdoorMode) {
-                Toast.makeText(this, "Tryb: Outdoor (GPS zostanie włączony przy starcie treningu)", Toast.LENGTH_SHORT).show()
-            } else {
-                Toast.makeText(this, "Tryb: Indoor", Toast.LENGTH_SHORT).show()
-            }
+        // Gdy tryb Outdoor jest aktywny
+        if (isOutdoorMode) {
+            startOutdoorTracking()
         }
     }
 
@@ -72,7 +115,38 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         workTime = prefs.getInt("work_time", 30)
         restTime = prefs.getInt("rest_time", 10)
         rounds = prefs.getInt("rounds", 8)
+
+        mapView.onResume()
         resetTrainingView()
+    }
+    override fun onStart() {
+        super.onStart()
+        mapView.onStart()
+    }
+    override fun onStop() {
+        super.onStop()
+        mapView.onStop()
+    }
+    override fun onPause() {
+        mapView.onPause()
+        super.onPause()
+    }
+    override fun onDestroy() {
+        mapView.onDestroy()
+        tts.stop()
+        tts.shutdown()
+        stopOutdoorTracking()
+        super.onDestroy()
+    }
+    override fun onLowMemory() {
+        super.onLowMemory()
+        mapView.onLowMemory()
+    }
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        val mapViewBundle = outState.getBundle(MAPVIEW_BUNDLE_KEY) ?: Bundle()
+        mapView.onSaveInstanceState(mapViewBundle)
+        outState.putBundle(MAPVIEW_BUNDLE_KEY, mapViewBundle)
     }
 
     private fun resetTrainingView() {
@@ -81,13 +155,94 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         remainingTime = workTime * 1000L
         tvTimer.text = String.format("00:%02d", workTime)
         tvPhaseInfo.text = "Trening! Runda $currentRound z $rounds"
+
+        if (isOutdoorMode) {
+            routePoints.clear()
+            googleMap?.clear()
+        }
     }
 
     private fun startTraining() {
         if (isRunning) return
         currentRound = 1
         isWorkPhase = true
+
+        if (isOutdoorMode) {
+            // Prośba o lokalizację!
+            if (
+                ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
+                != PackageManager.PERMISSION_GRANTED
+            ) {
+                ActivityCompat.requestPermissions(
+                    this, arrayOf(Manifest.permission.ACCESS_FINE_LOCATION),
+                    LOCATION_REQUEST_CODE
+                )
+                return
+            }
+            startOutdoorTracking()
+        }
         startWork()
+    }
+
+    // Outdoor obsługa GPS
+    private fun startOutdoorTracking() {
+        fusedLocationProvider ?: return
+
+        // Włącz warstwę lokalizacji na mapie
+        if (
+            ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
+            == PackageManager.PERMISSION_GRANTED
+        ) {
+            googleMap?.isMyLocationEnabled = true
+        }
+
+        // Nasłuchiwanie pozycji
+        val request = LocationRequest.create().apply {
+            interval = 3000
+            fastestInterval = 2000
+            priority = LocationRequest.PRIORITY_HIGH_ACCURACY
+        }
+        locCallback = object : LocationCallback() {
+            override fun onLocationResult(result: LocationResult) {
+                val location = result.lastLocation ?: return
+                val latLng = LatLng(location.latitude, location.longitude)
+                routePoints.add(latLng)
+                updateRouteOnMap()
+            }
+        }
+        fusedLocationProvider?.requestLocationUpdates(
+            request, locCallback!!, Looper.getMainLooper()
+        )
+    }
+
+    private fun stopOutdoorTracking() {
+        fusedLocationProvider?.removeLocationUpdates(locCallback ?: return)
+        locCallback = null
+    }
+
+    // Rysowanie trasy na mapie
+    private fun updateRouteOnMap() {
+        googleMap ?: return
+        if (routePoints.isNotEmpty()) {
+            googleMap!!.clear()
+            val polylineOptions = PolylineOptions()
+                .addAll(routePoints)
+                .color(0xFF2196F3.toInt()) // niebieska linia
+                .width(8f)
+            googleMap!!.addPolyline(polylineOptions)
+
+            googleMap!!.addMarker(
+                MarkerOptions().position(routePoints.first()).title("Start")
+            )
+            googleMap!!.addMarker(
+                MarkerOptions().position(routePoints.last()).title("Aktualna pozycja")
+            )
+
+            // Ustaw kamerę na bieżącą pozycję
+            googleMap!!.moveCamera(
+                CameraUpdateFactory.newLatLngZoom(routePoints.last(), 17f)
+            )
+        }
     }
 
     private fun startWork() {
@@ -144,6 +299,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             speak("Koniec treningu!")
             tvTimer.text = "00:00"
             vibrate()
+            if (isOutdoorMode) stopOutdoorTracking()
             isRunning = false
         } else {
             startWork()
@@ -154,6 +310,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         timer?.cancel()
         isRunning = false
         speak("Pauza")
+        if (isOutdoorMode) stopOutdoorTracking()
     }
 
     private fun stopTimer() {
@@ -161,22 +318,19 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         isRunning = false
         resetTrainingView()
         speak("Trening zakończony")
+        if (isOutdoorMode) stopOutdoorTracking()
     }
 
-    // --- TYLKO WIBRACJE ---
+    // --- WIBRACJE ---
     private fun vibrate() {
         val v = getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
         if (v != null && v.hasVibrator()) {
-            Toast.makeText(this, "Wibracja!", Toast.LENGTH_SHORT).show()
-            // reszta funkcji...
-        } else {
-            Toast.makeText(this, "Brak wsparcia dla wibracji", Toast.LENGTH_SHORT).show()
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            v?.vibrate(VibrationEffect.createOneShot(800, VibrationEffect.DEFAULT_AMPLITUDE))
-        } else {
-            @Suppress("DEPRECATION")
-            v?.vibrate(350)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                v.vibrate(VibrationEffect.createOneShot(350, VibrationEffect.DEFAULT_AMPLITUDE))
+            } else {
+                @Suppress("DEPRECATION")
+                v.vibrate(350)
+            }
         }
     }
 
@@ -214,9 +368,16 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
     }
 
-    override fun onDestroy() {
-        tts.stop()
-        tts.shutdown()
-        super.onDestroy()
+    // --- Obsługa uprawnień lokalizacji ---
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == LOCATION_REQUEST_CODE) {
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                startOutdoorTracking()
+                startWork()
+            } else {
+                Toast.makeText(this, "Brak zgody na lokalizację. Tryb outdoor nieaktywowany.", Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 }
