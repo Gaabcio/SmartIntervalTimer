@@ -1,81 +1,106 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
-    android:id="@+id/main"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/settingsRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    tools:context=".SettingsActivity">
+    android:orientation="vertical"
+    android:padding="16dp">
 
-    <ScrollView
+    <TextView
+        android:id="@+id/tvIntervalsLabel"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:padding="24dp">
+        android:layout_height="wrap_content"
+        android:text="Interwały pracy"
+        android:textStyle="bold"
+        android:textSize="16sp"
+        android:layout_marginBottom="8dp"/>
 
-        <LinearLayout
-            android:orientation="vertical"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content">
+    <!-- Lista interwałów: zajmuje całą dostępną przestrzeń -->
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/rvIntervals"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:overScrollMode="always"
+        android:clipToPadding="false"
+        android:paddingBottom="8dp" />
 
-            <TextView
-                android:text="Ustawienia treningu"
-                android:textSize="22sp"
-                android:textStyle="bold"
-                android:layout_marginBottom="16dp"
-                android:textColor="?attr/colorOnSurface"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"/>
+    <!-- Przycisk Dodaj bezpośrednio pod listą -->
+    <Button
+        android:id="@+id/btnAddInterval"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="+ Dodaj interwał"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="12dp"/>
 
-            <TextView
-                android:text="Czas pracy (sekundy)"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"/>
+    <!-- Stopka z polami odpoczynku i rund -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:layout_marginBottom="8dp">
 
-            <EditText
-                android:id="@+id/etWork"
-                android:inputType="number"
-                android:hint="np. 30"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"/>
+        <TextView
+            android:id="@+id/tvRestLabel"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Czas odpoczynku (s):" />
 
-            <TextView
-                android:text="Czas odpoczynku (sekundy)"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"/>
-            <EditText
-                android:id="@+id/etRest"
-                android:inputType="number"
-                android:hint="np. 10"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"/>
+        <EditText
+            android:id="@+id/etRest"
+            android:layout_width="80dp"
+            android:layout_height="wrap_content"
+            android:inputType="number"
+            android:gravity="center" />
+    </LinearLayout>
 
-            <TextView
-                android:text="Liczba rund"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"/>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:layout_marginBottom="16dp">
 
-            <EditText
-                android:id="@+id/etRounds"
-                android:inputType="number"
-                android:hint="np. 8"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"/>
+        <TextView
+            android:id="@+id/tvRoundsLabel"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Rundy:" />
 
-            <Button
-                android:id="@+id/btnSave"
-                android:text="ZAPISZ"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="24dp"/>
+        <EditText
+            android:id="@+id/etRounds"
+            android:layout_width="80dp"
+            android:layout_height="wrap_content"
+            android:inputType="number"
+            android:gravity="center" />
+    </LinearLayout>
 
-            <Button
-                android:id="@+id/btnBack"
-                android:text="POWRÓT"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"/>
-        </LinearLayout>
-    </ScrollView>
+    <!-- Rząd przycisków: Zapisz (rozwijany) i Powrót -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:weightSum="2"
+        android:layout_marginBottom="8dp">
 
+        <Button
+            android:id="@+id/btnSave"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Zapisz"
+            android:layout_marginEnd="8dp" />
 
-</androidx.constraintlayout.widget.ConstraintLayout>
+        <Button
+            android:id="@+id/btnBack"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Powrót" />
+    </LinearLayout>
 
+</LinearLayout>
