@@ -2,6 +2,7 @@ package com.example.smartintervaltimer
 
 import android.Manifest
 import android.app.Activity
+import android.widget.Button
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -46,6 +47,14 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
     private val SPEECH_REQUEST_CODE = 100
     private val SETTINGS_REQUEST_CODE = 500
 
+    private var trainingStartTime: Long = 0L
+    private var pauseStartTime: Long = 0L
+    private var pausedAccumulated: Long = 0L
+
+    private var totalDistanceMeters: Double = 0.0
+    private var previousLocation: android.location.Location? = null
+    private lateinit var tvLiveDistance: TextView
+
     // Outdoor
     private var isOutdoorMode = false
     private lateinit var switchOutdoor: SwitchCompat
@@ -67,6 +76,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
+        tvLiveDistance = findViewById(R.id.tvLiveDistance)
         tvPhaseInfo = findViewById(R.id.tvPhaseInfo)
         tvTimer = findViewById(R.id.tvTimer)
         layout = findViewById(R.id.mainLayout)
@@ -77,11 +87,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         val btnPause = findViewById<Button>(R.id.btnPause)
         val btnStop = findViewById<Button>(R.id.btnStop)
         val btnVoice = findViewById<Button>(R.id.btnVoice)
+        val btnHistory = findViewById<Button>(R.id.btnHistory)
         val btnSettings = findViewById<Button>(R.id.btnSettings)
 
-        // w onCreate:
         btnSettings.setOnClickListener {
-            // Utwórz Intent poprawnie i zaloguj docelową klasę przed startem
             val intent = Intent(this, SettingsActivity::class.java)
             Log.d(TAG, "Starting SettingsActivity intent.component=${intent.component} ; class=${SettingsActivity::class.java}")
 
@@ -90,6 +99,14 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
             } catch (e: ActivityNotFoundException) {
                 Log.e(TAG, "Failed to start SettingsActivity", e)
                 Toast.makeText(this, "Nie można uruchomić ustawień (brak aktywności).", Toast.LENGTH_LONG).show()
+            }
+        }
+
+        btnHistory.setOnClickListener {
+            try {
+                startActivity(Intent(this, HistoryActivity::class.java))
+            } catch (e: Exception) {
+                Toast.makeText(this, "Nie można otworzyć historii: ${e.message}", Toast.LENGTH_SHORT).show()
             }
         }
 
@@ -102,6 +119,17 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
                 mapView.visibility = View.VISIBLE
             } else {
                 mapView.visibility = View.GONE
+            }
+        }
+
+        switchOutdoor.setOnCheckedChangeListener { _, isChecked ->
+            isOutdoorMode = isChecked
+            if (isOutdoorMode) {
+                mapView.visibility = View.VISIBLE
+                tvLiveDistance.visibility = View.VISIBLE
+            } else {
+                mapView.visibility = View.GONE
+                tvLiveDistance.visibility = View.GONE
             }
         }
 
@@ -283,6 +311,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
 
         // Jeśli jesteśmy po pauzie -> wznowienie bieżącej fazy
         if (isPaused) {
+            // skumuluj czas pauzy
+            if (pauseStartTime > 0L) {
+                pausedAccumulated += System.currentTimeMillis() - pauseStartTime
+                pauseStartTime = 0L
+            }
             isPaused = false
             if (isWorkPhase) {
                 startWork(resume = true)
@@ -291,12 +324,19 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
             }
             return
         }
-
         // Nowy trening (naciśnięcie Start na początku)
+
         currentRound = 1
         isWorkPhase = true
         currentWorkIndex = 0
         remainingTime = (workIntervals.getOrNull(currentWorkIndex) ?: 30) * 1000L
+
+        trainingStartTime = System.currentTimeMillis()
+        pausedAccumulated = 0L
+        pauseStartTime = 0L
+        totalDistanceMeters = 0.0
+        previousLocation = null
+        tvLiveDistance.text = formatDistance(totalDistanceMeters)
 
         if (isOutdoorMode) {
             // Prośba o lokalizację!
@@ -337,7 +377,28 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
             override fun onLocationResult(result: LocationResult) {
                 val location = result.lastLocation ?: return
                 val latLng = LatLng(location.latitude, location.longitude)
+
+                // compute incremental distance using previousLocation
+                val currentLoc = android.location.Location("curr")
+                currentLoc.latitude = location.latitude
+                currentLoc.longitude = location.longitude
+
+                previousLocation?.let { prev ->
+                    val added = prev.distanceTo(currentLoc) // meters
+                    if (added >= 0.1f) { // pomiń drgania mniejsze niż 10 cm
+                        totalDistanceMeters += added.toDouble()
+                    }
+                }
+                // update previousLocation to current
+                previousLocation = currentLoc
+
+                // store route point as before
                 routePoints.add(latLng)
+
+                // update UI
+                runOnUiThread {
+                    tvLiveDistance.text = formatDistance(totalDistanceMeters)
+                }
                 updateRouteOnMap()
             }
         }
@@ -357,7 +418,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
     private fun stopOutdoorTracking() {
         fusedLocationProvider?.removeLocationUpdates(locCallback ?: return)
         locCallback = null
+        previousLocation = null
     }
+
+
 
     // Rysowanie trasy na mapie
     private fun updateRouteOnMap() {
@@ -454,15 +518,44 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
     private fun finishRound() {
         currentRound++
         if (currentRound > rounds) {
+            // --- stop tracking first (so ostatnie aktualizacje nie dorzucą punktów podczas przygotowywania podsumowania) ---
+            if (isOutdoorMode) stopOutdoorTracking()
+
+            // --- przygotuj metadane podsumowania ---
+            val endTime = System.currentTimeMillis()
+            val durationSec = ((endTime - trainingStartTime - pausedAccumulated) / 1000L).coerceAtLeast(0L)
+            val distanceMeters = totalDistanceMeters
+            val routeJson = org.json.JSONArray().apply {
+                for (p in routePoints) {
+                    val obj = org.json.JSONObject()
+                    obj.put("lat", p.latitude)
+                    obj.put("lng", p.longitude)
+                    put(obj)
+                }
+            }.toString()
+
+            // --- uruchom SummaryActivity z danymi ---
+            val intent = Intent(this, SummaryActivity::class.java)
+            intent.putExtra(SummaryActivity.EXTRA_DURATION_SEC, durationSec)
+            intent.putExtra(SummaryActivity.EXTRA_DISTANCE_M, distanceMeters)
+            intent.putExtra(SummaryActivity.EXTRA_ROUNDS, rounds)
+            intent.putExtra(SummaryActivity.EXTRA_MODE, if (isOutdoorMode) "Outdoor" else "Indoor")
+            intent.putExtra(SummaryActivity.EXTRA_ROUTE_JSON, routeJson)
+            startActivity(intent)
+
+            // --- dotychczasowa logika kończąca trening ---
             tvPhaseInfo.text = "Koniec treningu!"
             speak("Koniec treningu!")
             tvTimer.text = "00:00"
             vibrate()
-            if (isOutdoorMode) stopOutdoorTracking()
             isRunning = false
             remainingTime = 0L
             isPaused = false
             currentWorkIndex = 0
+
+            // (opcjonalnie) wyczyść trasę tutaj lub zostaw do podglądu w SummaryActivity:
+            // routePoints.clear()
+            // googleMap?.clear()
         } else {
             // start next work sequence from beginning
             currentWorkIndex = 0
@@ -471,9 +564,13 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
     }
 
     private fun pauseTimer() {
+        if (!isPaused) {
+            pauseStartTime = System.currentTimeMillis()
+        }
+
+        isPaused = true
         timer?.cancel()
         isRunning = false
-        isPaused = true
         speak("Pauza")
         if (isOutdoorMode) stopOutdoorTracking()
     }
@@ -536,5 +633,29 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
                 Toast.makeText(this, "Brak zgody na lokalizację. Tryb outdoor nieaktywowany.", Toast.LENGTH_SHORT).show()
             }
         }
+    }
+    private fun computeTotalDistanceMeters(points: List<com.google.android.gms.maps.model.LatLng>): Double {
+        if (points.size < 2) return 0.0
+        var total = 0.0
+        val locA = android.location.Location("A")
+        val locB = android.location.Location("B")
+        for (i in 1 until points.size) {
+            val p1 = points[i - 1]
+            val p2 = points[i]
+            locA.latitude = p1.latitude
+            locA.longitude = p1.longitude
+            locB.latitude = p2.latitude
+            locB.longitude = p2.longitude
+            total += locA.distanceTo(locB)
+        }
+        return total
+    }
+}
+
+private fun formatDistance(meters: Double): String {
+    return if (meters >= 1000.0) {
+        String.format(Locale.getDefault(), "Dystans: %.2f km", meters / 1000.0)
+    } else {
+        String.format(Locale.getDefault(), "Dystans: %.0f m", meters)
     }
 }
