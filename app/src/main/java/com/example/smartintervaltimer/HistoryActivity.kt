@@ -8,6 +8,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.DividerItemDecoration
@@ -73,13 +74,16 @@ class HistoryActivity : AppCompatActivity() {
         loadHistory()
     }
 
-    private fun confirmDeleteAt(pos: Int) {
+    private fun confirmDeleteAt(pos:  Int) {
         val item = items.getOrNull(pos) ?: return
         val dateStr = formatTimestamp(item.optLong("timestamp", 0L))
         AlertDialog.Builder(this)
-            .setTitle("Usuń rekord")
-            .setMessage("Usunąć trening z $dateStr ?")
-            .setPositiveButton("Usuń") { _, _ -> deleteAt(pos) }
+            .setTitle("Usuń trening")
+            .setMessage("Czy na pewno chcesz usunąć trening z dnia $dateStr? ")
+            .setPositiveButton("Usuń") { _, _ ->
+                deleteAt(pos)
+                Toast.makeText(this, "Usunięto trening", Toast.LENGTH_SHORT).show()
+            }
             .setNegativeButton("Anuluj", null)
             .show()
     }

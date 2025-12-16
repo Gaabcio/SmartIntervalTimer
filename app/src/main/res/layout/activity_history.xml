@@ -30,6 +30,16 @@
             android:text="Wyczyść" />
     </LinearLayout>
 
+    <TextView
+        android:id="@+id/tvHistoryHint"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="💡 Przytrzymaj trening, aby usunąć"
+        android:textSize="12sp"
+        android:textColor="@android:color/darker_gray"
+        android:layout_marginTop="4dp"
+        android:layout_marginBottom="8dp" />
+
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/rvHistory"
         android:layout_width="match_parent"
