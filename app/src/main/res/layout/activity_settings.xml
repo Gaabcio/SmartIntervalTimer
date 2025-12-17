@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/settingsRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -17,26 +19,7 @@
         android:gravity="center"
         android:padding="20dp" />
 
-    <!-- Lista interwałów: zajmuje całą dostępną przestrzeń -->
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/rvIntervals"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:overScrollMode="always"
-        android:clipToPadding="false"
-        android:paddingBottom="8dp" />
-
-    <!-- Przycisk Dodaj bezpośrednio pod listą -->
-    <Button
-        android:id="@+id/btnAddInterval"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="+ Dodaj interwał"
-        android:layout_marginTop="8dp"
-        android:layout_marginBottom="12dp"/>
-
-    <!-- Stopka z polami odpoczynku i rund -->
+        <!-- Stopka z polami odpoczynku i rund -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -80,8 +63,42 @@
             android:inputType="number"
             android:gravity="center" />
     </LinearLayout>
+    <Switch
+        android:id="@+id/switchRestAfterEach"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Odpoczynek po każdym interwale"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="12dp"
+        tools:ignore="UseSwitchCompatOrMaterialXml" />
 
-    <!-- Rząd przycisków: Zapisz (rozwijany) i Powrót -->
+    <!-- Przycisk Dodaj bezpośrednio pod listą -->
+    <Button
+        android:id="@+id/btnAddInterval"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="+ Dodaj interwał"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="12dp"/>
+
+    <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:fillViewport="true" >
+        <!-- Lista interwałów: zajmuje całą dostępną przestrzeń -->
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rvIntervals"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:maxHeight="300dp"
+            android:nestedScrollingEnabled="false"
+            android:layout_weight="1"
+            android:overScrollMode="never"
+            android:clipToPadding="false"
+            android:paddingBottom="8dp" />
+    </ScrollView>
+
+    <!-- Przyciski Zapisz / Powrót -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -104,5 +121,4 @@
             android:layout_weight="1"
             android:text="Powrót" />
     </LinearLayout>
-
 </LinearLayout>

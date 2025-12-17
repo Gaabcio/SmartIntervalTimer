@@ -34,12 +34,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
     private var timer: CountDownTimer? = null
     private var isRunning = false
     private var isPaused = false
-
-    // zamiast pojedynczego workTime -> lista interwałów pracy (sekcje)
+    private var restAfterEachInterval: Boolean = false
     private var workIntervals: MutableList<Int> = mutableListOf(30) // sekundy
     private var workNames: MutableList<String> = mutableListOf("Work")
     private var restTime = 10
-    private var rounds = 5
+    private var rounds = 3
     private var currentRound = 1
     private var isWorkPhase = true
     private var remainingTime = 0L
@@ -157,6 +156,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         val prefs = getSharedPreferences("trainer_prefs", Context.MODE_PRIVATE)
         restTime = prefs.getInt("rest_time", 10)
         rounds = prefs.getInt("rounds", 5)
+        restAfterEachInterval = prefs.getBoolean("rest_after_each_interval", false)
 
         val intervalsJson = prefs.getString("work_intervals", null)
         if (intervalsJson != null) {
@@ -290,15 +290,28 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         outState.putBundle(MAPVIEW_BUNDLE_KEY, mapViewBundle)
     }
 
+    private fun formatTime(seconds: Long): String {
+        val s = seconds % 60
+        val m = (seconds / 60) % 60
+        val h = seconds / 3600
+        return if (h > 0) {
+            String.format("%02d:%02d:%02d", h, m, s)
+        } else {
+            String.format("%02d:%02d", m, s)
+        }
+    }
+
     private fun resetTrainingView() {
         currentRound = 1
         isWorkPhase = true
         currentWorkIndex = 0
         remainingTime = (workIntervals.getOrNull(0) ?: 30) * 1000L
-        tvTimer.text = String.format("00:%02d", ((remainingTime / 1000).toInt()))
+        tvTimer.text = formatTime(remainingTime/1000)
         tvPhaseInfo.text = "${workNames.getOrNull(0) ?: "Work"} — Runda $currentRound z $rounds"
         isPaused = false
         isRunning = false
+
+        updateUIButtons()
 
         if (isOutdoorMode) {
             routePoints.clear()
@@ -448,6 +461,14 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         }
     }
 
+    private fun updateUIButtons() {
+        if(isRunning){
+            findViewById<Button>(R.id.btnPause).visibility = View.VISIBLE
+        } else {
+            findViewById<Button>(R.id.btnPause).visibility = View.GONE
+        }
+    }
+
     private fun startWork(resume: Boolean = false) {
         isRunning = true
         isWorkPhase = true
@@ -461,24 +482,29 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         tvPhaseInfo.text = "${workNames.getOrNull(currentWorkIndex) ?: "Work"} — Runda $currentRound z $rounds"
         speak("Start pracy: ${workNames.getOrNull(currentWorkIndex) ?: "Praca"}")
 
+        updateUIButtons()
+
         timer?.cancel()
         timer = object : CountDownTimer(remainingTime, 1000) {
             override fun onTick(millisUntilFinished: Long) {
                 remainingTime = millisUntilFinished
-                val seconds = (remainingTime / 1000).toInt()
-                tvTimer.text = String.format("00:%02d", seconds)
+                tvTimer.text = formatTime(remainingTime / 1000)
             }
             override fun onFinish() {
                 isRunning = false
                 vibrate()
                 // jeśli są kolejne sekcje pracy w tej rundzie -> idź do następnej sekcji pracy
                 if (currentWorkIndex < workIntervals.size - 1) {
-                    currentWorkIndex++
-                    startWork() // nowa sekcja pracy (pełny czas)
+                    if (restAfterEachInterval && restTime > 0){
+                        speak("Czas odpoczynku")
+                        startRest()
+                    } else {
+                        currentWorkIndex++
+                        startWork()
+                    }
                 } else {
-                    // skończyła się sekwencja pracy -> odpoczynek (jeśli jest)
                     if (restTime > 0) {
-                        speak("Czas odpoczynku!")
+                        speak("Czas odpoczynku")
                         startRest()
                     } else {
                         finishRound()
@@ -504,13 +530,18 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         timer = object : CountDownTimer(remainingTime, 1000) {
             override fun onTick(millisUntilFinished: Long) {
                 remainingTime = millisUntilFinished
-                val seconds = (remainingTime / 1000).toInt()
-                tvTimer.text = String.format("00:%02d", seconds)
+                tvTimer.text = formatTime(remainingTime / 1000)
             }
             override fun onFinish() {
                 isRunning = false
                 vibrate()
-                finishRound()
+
+                if (restAfterEachInterval && currentWorkIndex < workIntervals.size -1) {
+                    currentWorkIndex++
+                    startWork()
+                } else {
+                    finishRound()
+                }
             }
         }.start()
     }
@@ -572,6 +603,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         timer?.cancel()
         isRunning = false
         speak("Pauza")
+        updateUIButtons()
         if (isOutdoorMode) stopOutdoorTracking()
     }
 
@@ -581,6 +613,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         isPaused = false
         resetTrainingView()
         speak("Trening zakończony")
+        updateUIButtons()
         if (isOutdoorMode) stopOutdoorTracking()
     }
 

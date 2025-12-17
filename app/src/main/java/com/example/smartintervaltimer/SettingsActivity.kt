@@ -9,6 +9,7 @@ import android.util.Log
 import android.view.LayoutInflater
 import android.widget.Button
 import android.widget.EditText
+import android.widget.Switch
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -18,6 +19,7 @@ import org.json.JSONObject
 
 class SettingsActivity : AppCompatActivity() {
 
+    private lateinit var switchRestAfterEach: Switch
     private lateinit var rvIntervals: RecyclerView
     private lateinit var etRest: EditText
     private lateinit var etRounds: EditText
@@ -42,8 +44,12 @@ class SettingsActivity : AppCompatActivity() {
         btnSave = findViewById(R.id.btnSave)
         btnBack = findViewById(R.id.btnBack)
         btnAddInterval = findViewById(R.id.btnAddInterval)
+        switchRestAfterEach = findViewById(R.id.switchRestAfterEach)
+
 
         val prefs = getSharedPreferences("trainer_prefs", Context.MODE_PRIVATE)
+        switchRestAfterEach.isChecked = prefs.getBoolean("rest_after_each_interval", false)
+
 
         // load intervals (JSON stored under work_intervals) or fallback to work_time
         val intervalsList = mutableListOf<IntervalItem>()
@@ -167,6 +173,7 @@ class SettingsActivity : AppCompatActivity() {
         if (items.isNotEmpty()) editor.putInt("work_time", items.first().duration)
         if (restOverride != null) editor.putInt("rest_time", restOverride) else editor.putInt("rest_time", etRest.text.toString().toIntOrNull() ?: 10)
         if (roundsOverride != null) editor.putInt("rounds", roundsOverride) else editor.putInt("rounds", etRounds.text.toString().toIntOrNull() ?: 8)
+        editor.putBoolean("rest_after_each_interval", switchRestAfterEach.isChecked)
         editor.apply()
     }
 
