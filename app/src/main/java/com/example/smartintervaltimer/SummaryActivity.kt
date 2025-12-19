@@ -8,10 +8,12 @@ import android.widget.Button
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
 import com.google.android.gms.maps.*
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.MarkerOptions
 import com.google.android.gms.maps.model.PolylineOptions
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -120,49 +122,79 @@ class SummaryActivity : AppCompatActivity(), OnMapReadyCallback {
      * jeśli nie — zapisz i oznacz savedAlready = true oraz zablokuj przycisk.
      */
     private fun saveRecordWithValidation(durationSec: Long, distanceM: Double, rounds: Int, mode: String, routeJson: String) {
-        try {
-            val prefs = getSharedPreferences("trainer_prefs", Context.MODE_PRIVATE)
-            val existing = prefs.getString("training_history", null)
-            val arr = if (existing != null) JSONArray(existing) else JSONArray()
+        // użyj lifecycleScope do uruchomienia pracy IO
+        lifecycleScope.launchWhenStarted {
+            try {
+                val repo = com.example.smartintervaltimer.data.TrainingRepository.getInstance(applicationContext)
+                val existingList = withContext(kotlinx.coroutines.Dispatchers.IO) { repo.getAllOnce() }
 
-            // zbuduj JSONObject reprezentujący nowy rekord (bez timestampu)
-            val newRecord = JSONObject()
-            newRecord.put("duration_sec", durationSec)
-            newRecord.put("distance_m", if (mode.equals("Outdoor", ignoreCase = true)) distanceM else 0.0)
-            newRecord.put("rounds", rounds)
-            newRecord.put("mode", mode)
-            // route jako JSONArray (dla Indoor będzie pusta)
-            val routeArray = if (mode.equals("Outdoor", ignoreCase = true)) {
-                try { JSONArray(routeJson) } catch (_: Exception) { JSONArray() }
-            } else {
-                JSONArray()
-            }
-            newRecord.put("route", routeArray)
+                // zbuduj porównywalny obiekt (bez timestampu)
+                val newRecordComparable = com.example.smartintervaltimer.data.TrainingRecord(
+                    timestamp = 0L,
+                    durationSec = durationSec,
+                    distanceM = if (mode.equals("Outdoor", ignoreCase = true)) distanceM else 0.0,
+                    rounds = rounds,
+                    mode = mode,
+                    routeJson = if (mode.equals("Outdoor", ignoreCase = true)) routeJson else "[]"
+                )
 
-            // walidacja: porównaj z istniejącymi rekordami — jeśli znajdziemy pasujący, przerwij
-            if (isDuplicateRecord(arr, newRecord)) {
-                Toast.makeText(this, "Podobny trening już istnieje w historii — zapis pominięto.", Toast.LENGTH_SHORT).show()
-                // dodatkowo oznacz jako zapisane, żeby nie próbować ponownie w tej sesji
+                // prosty check duplikatu — porównaj z istniejącymi wpisami w DB (logika jak wcześniej)
+                val isDup = existingList.any { exist ->
+                    if (exist.durationSec != newRecordComparable.durationSec) return@any false
+                    if (exist.rounds != newRecordComparable.rounds) return@any false
+                    if (!exist.mode.equals(newRecordComparable.mode, ignoreCase = true)) return@any false
+                    val distDiff = kotlin.math.abs(exist.distanceM - newRecordComparable.distanceM)
+                    if (distDiff > 1.0) return@any false
+                    // porównaj długość trasy i (opcjonalnie) pierwszy/ostatni punkty podobnie jak wcześniej
+                    val existRoute = try { org.json.JSONArray(exist.routeJson) } catch (_: Exception) { org.json.JSONArray() }
+                    val newRoute = try { org.json.JSONArray(newRecordComparable.routeJson) } catch (_: Exception) { org.json.JSONArray() }
+                    if (existRoute.length() == 0 && newRoute.length() == 0) return@any true
+                    if (existRoute.length() != newRoute.length()) return@any false
+                    if (existRoute.length() > 0) {
+                        val eFirst = existRoute.optJSONObject(0)
+                        val eLast = existRoute.optJSONObject(existRoute.length() - 1)
+                        val nFirst = newRoute.optJSONObject(0)
+                        val nLast = newRoute.optJSONObject(newRoute.length() - 1)
+                        if (eFirst != null && eLast != null && nFirst != null && nLast != null) {
+                            val tol = 0.0001
+                            val firstClose = kotlin.math.abs(eFirst.optDouble("lat", Double.NaN) - nFirst.optDouble("lat", Double.NaN)) <= tol &&
+                                    kotlin.math.abs(eFirst.optDouble("lng", Double.NaN) - nFirst.optDouble("lng", Double.NaN)) <= tol
+                            val lastClose = kotlin.math.abs(eLast.optDouble("lat", Double.NaN) - nLast.optDouble("lat", Double.NaN)) <= tol &&
+                                    kotlin.math.abs(eLast.optDouble("lng", Double.NaN) - nLast.optDouble("lng", Double.NaN)) <= tol
+                            if (firstClose && lastClose) return@any true
+                        }
+                    }
+                    false
+                }
+
+                if (isDup) {
+                    Toast.makeText(this@SummaryActivity, "Podobny trening już istnieje w historii — zapis pominięto.", Toast.LENGTH_SHORT).show()
+                    savedAlready = true
+                    btnSave.isEnabled = false
+                    btnSave.text = "Zapisano"
+                    return@launchWhenStarted
+                }
+
+                // wstaw nowy rekord do DB
+                val toInsert = com.example.smartintervaltimer.data.TrainingRecord(
+                    timestamp = System.currentTimeMillis(),
+                    durationSec = durationSec,
+                    distanceM = if (mode.equals("Outdoor", ignoreCase = true)) distanceM else 0.0,
+                    rounds = rounds,
+                    mode = mode,
+                    routeJson = if (mode.equals("Outdoor", ignoreCase = true)) routeJson else "[]"
+                )
+                withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    repo.insert(toInsert)
+                }
+
+                Toast.makeText(this@SummaryActivity, "Zapisano trening ✅", Toast.LENGTH_SHORT).show()
                 savedAlready = true
                 btnSave.isEnabled = false
                 btnSave.text = "Zapisano"
-                return
+            } catch (e: Exception) {
+                Toast.makeText(this@SummaryActivity, "Błąd zapisu: ${e.message}", Toast.LENGTH_LONG).show()
             }
-
-            // jeśli nie duplikat — dodaj z timestampem i zapisz
-            val recordToSave = JSONObject(newRecord.toString()) // skopiuj
-            recordToSave.put("timestamp", System.currentTimeMillis())
-
-            arr.put(recordToSave)
-            prefs.edit().putString("training_history", arr.toString()).apply()
-
-            Toast.makeText(this, "Zapisano trening ✅", Toast.LENGTH_SHORT).show()
-            savedAlready = true
-            btnSave.isEnabled = false
-            btnSave.text = "Zapisano"
-            // opcjonalnie zamknij activity po zapisie: finish()
-        } catch (e: Exception) {
-            Toast.makeText(this, "Błąd zapisu: ${e.message}", Toast.LENGTH_LONG).show()
         }
     }
 

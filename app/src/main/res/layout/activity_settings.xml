@@ -81,20 +81,20 @@
         android:layout_marginTop="8dp"
         android:layout_marginBottom="12dp"/>
 
-    <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:fillViewport="true" >
+    <ScrollView
+        android:layout_width="383dp"
+        android:layout_height="330dp"
+        android:fillViewport="true">
         <!-- Lista interwałów: zajmuje całą dostępną przestrzeń -->
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/rvIntervals"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:clipToPadding="false"
             android:maxHeight="300dp"
             android:nestedScrollingEnabled="false"
-            android:layout_weight="1"
             android:overScrollMode="never"
-            android:clipToPadding="false"
             android:paddingBottom="8dp" />
     </ScrollView>
 

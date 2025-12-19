@@ -6,7 +6,6 @@ import android.widget.Button
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.location.Location
 import android.os.*
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
@@ -19,12 +18,12 @@ import com.google.android.gms.location.*
 import com.google.android.gms.maps.*
 import com.google.android.gms.maps.model.*
 import org.json.JSONArray
-import org.json.JSONObject
 import java.util.*
 import android.content.ActivityNotFoundException
 import android.util.Log
 import androidx.annotation.RequiresPermission
-
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapReadyCallback {
 
     private lateinit var tvPhaseInfo: TextView
@@ -74,6 +73,16 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+
+        lifecycleScope.launch {
+            try {
+                Log.d("MIGRATE", "Starting prefs->Room migration")
+                com.example.smartintervaltimer.data.MigrationHelper.importPrefsToRoomIfNeeded(applicationContext)
+                Log.d("MIGRATE", "Migration finished")
+            } catch (e: Exception) {
+                Log.e("MIGRATE", "Migration failed", e)
+            }
+        }
 
         tvLiveDistance = findViewById(R.id.tvLiveDistance)
         tvPhaseInfo = findViewById(R.id.tvPhaseInfo)
@@ -146,8 +155,15 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         loadPrefsIntervals()
         resetTrainingView() // ustawienie początkowego widoku (wywoływane tylko raz przy onCreate)
 
-        btnStart.setOnClickListener { startTraining() }
-        btnPause.setOnClickListener { pauseTimer() }
+        btnStart.setOnClickListener {
+            if (!isRunning) {
+                // jeśli byliśmy w stanie paused -> startTraining() zajmie się wznowieniem lub nowym treningiem
+                startTraining()
+            } else {
+                // jeśli running -> pauzuj
+                pauseTimer()
+            }
+        }
         btnStop.setOnClickListener { stopTimer() }
         btnVoice.setOnClickListener { startVoiceRecognition() }
     }
@@ -366,6 +382,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
             startOutdoorTracking()
         }
         startWork()
+        updateUIButtons()
     }
 
     // Outdoor obsługa GPS
@@ -391,24 +408,28 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
                 val location = result.lastLocation ?: return
                 val latLng = LatLng(location.latitude, location.longitude)
 
-                // compute incremental distance using previousLocation
-                val currentLoc = android.location.Location("curr")
-                currentLoc.latitude = location.latitude
-                currentLoc.longitude = location.longitude
+                // ignore poor accuracy readings
+                val accuracy = location.accuracy // meters
+                if (accuracy > 25.0f) {
+                    // ignore very imprecise fixes (tweak threshold as necessary)
+                } else {
+                    val currentLoc = android.location.Location("curr")
+                    currentLoc.latitude = location.latitude
+                    currentLoc.longitude = location.longitude
 
-                previousLocation?.let { prev ->
-                    val added = prev.distanceTo(currentLoc) // meters
-                    if (added >= 0.1f) { // pomiń drgania mniejsze niż 10 cm
-                        totalDistanceMeters += added.toDouble()
+                    previousLocation?.let { prev ->
+                        val added = prev.distanceTo(currentLoc) // meters
+                        // ignore very small jumps (GPS jitter) and unrealistic large jumps
+                        val minAcceptable = 2.0f // meters
+                        val maxAcceptable = 200.0f // meters per update (safety)
+                        if (added >= minAcceptable && added <= maxAcceptable) {
+                            totalDistanceMeters += added.toDouble()
+                        }
                     }
+                    previousLocation = currentLoc
+                    routePoints.add(latLng)
                 }
-                // update previousLocation to current
-                previousLocation = currentLoc
 
-                // store route point as before
-                routePoints.add(latLng)
-
-                // update UI
                 runOnUiThread {
                     tvLiveDistance.text = formatDistance(totalDistanceMeters)
                 }
@@ -462,11 +483,25 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
     }
 
     private fun updateUIButtons() {
-        if(isRunning){
-            findViewById<Button>(R.id.btnPause).visibility = View.VISIBLE
+        val btnStart = findViewById<Button>(R.id.btnStart)
+        val btnStop = findViewById<Button>(R.id.btnStop)
+        val btnHistory = findViewById<Button>(R.id.btnHistory)
+        if (isRunning) {
+            // gdy w trakcie treningu pokażemy GUIs odpowiednio
+            btnStart.text = "PAUZA"
+            // zablokuj możliwość zmiany trybu outdoor podczas trwania treningu
+            switchOutdoor.isEnabled = false
+        } else if (isPaused) {
+            btnStart.text = "WZNÓW"
+            // podczas pauzy również nie pozwalamy zmieniać trybu (by uniknąć problemów)
+            switchOutdoor.isEnabled = false
         } else {
-            findViewById<Button>(R.id.btnPause).visibility = View.GONE
+            btnStart.text = "START"
+            // gdy idle, przywróć możliwość wyboru trybu
+            switchOutdoor.isEnabled = true
         }
+        // przycisk Pauza ukrywamy (jeśli istnieje) aby nie mylić użytkownika
+        findViewById<Button?>(R.id.btnPause)?.visibility = View.GONE
     }
 
     private fun startWork(resume: Boolean = false) {
@@ -480,7 +515,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         }
 
         tvPhaseInfo.text = "${workNames.getOrNull(currentWorkIndex) ?: "Work"} — Runda $currentRound z $rounds"
-        speak("Start pracy: ${workNames.getOrNull(currentWorkIndex) ?: "Praca"}")
+        speak("Start pracy, ${workNames.getOrNull(currentWorkIndex) ?: "Praca"}")
 
         updateUIButtons()
 

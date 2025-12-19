@@ -1,6 +1,6 @@
 package com.example.smartintervaltimer
 
-import android.content.Context
+import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -11,11 +11,14 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.Observer
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.DividerItemDecoration
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import org.json.JSONArray
-import org.json.JSONObject
+import com.example.smartintervaltimer.data.TrainingRecord
+import com.example.smartintervaltimer.data.TrainingRepository
+import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.*
 
@@ -23,11 +26,11 @@ class HistoryActivity : AppCompatActivity() {
 
     private lateinit var rvHistory: RecyclerView
     private lateinit var btnClearAll: Button
-    private val prefsName = "trainer_prefs"
-    private val keyHistory = "training_history"
+    private lateinit var tvHistoryEmpty: TextView
 
-    private val items = mutableListOf<JSONObject>()
+    private val items = mutableListOf<TrainingRecord>()
     private lateinit var adapter: HistoryAdapter
+    private lateinit var repo: TrainingRepository
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -35,6 +38,9 @@ class HistoryActivity : AppCompatActivity() {
 
         rvHistory = findViewById(R.id.rvHistory)
         btnClearAll = findViewById(R.id.btnClearAll)
+        tvHistoryEmpty = findViewById(R.id.tvHistoryEmpty)
+
+        repo = TrainingRepository.getInstance(applicationContext)
 
         adapter = HistoryAdapter(items,
             onClick = { pos -> openSummaryFor(pos) },
@@ -47,62 +53,30 @@ class HistoryActivity : AppCompatActivity() {
 
         btnClearAll.setOnClickListener { confirmClearAll() }
 
-        loadHistory()
+        // observe LiveData from Room
+        repo.getAllLive().observe(this, Observer { list ->
+            items.clear()
+            items.addAll(list)
+            adapter.notifyDataSetChanged()
+            tvHistoryEmpty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
+            rvHistory.visibility = if (items.isEmpty()) View.GONE else View.VISIBLE
+        })
     }
 
-    private fun loadHistory() {
-        items.clear()
-        val prefs = getSharedPreferences(prefsName, Context.MODE_PRIVATE)
-        val jsonStr = prefs.getString(keyHistory, null) ?: "[]"
-        try {
-            val arr = JSONArray(jsonStr)
-            for (i in 0 until arr.length()) {
-                val obj = arr.optJSONObject(i) ?: continue
-                items.add(obj)
-            }
-        } catch (e: Exception) {
-            // invalid json -> ignore
-        }
-        adapter.notifyDataSetChanged()
-    }
-
-    private fun saveHistoryArray(arr: JSONArray) {
-        getSharedPreferences(prefsName, Context.MODE_PRIVATE)
-            .edit()
-            .putString(keyHistory, arr.toString())
-            .apply()
-        loadHistory()
-    }
-
-    private fun confirmDeleteAt(pos:  Int) {
+    private fun confirmDeleteAt(pos: Int) {
         val item = items.getOrNull(pos) ?: return
-        val dateStr = formatTimestamp(item.optLong("timestamp", 0L))
+        val dateStr = formatTimestamp(item.timestamp)
         AlertDialog.Builder(this)
-            .setTitle("Usuń trening")
-            .setMessage("Czy na pewno chcesz usunąć trening z dnia $dateStr? ")
+            .setTitle("Usuń rekord")
+            .setMessage("Czy na pewno chcesz usunąć trening z dnia $dateStr?")
             .setPositiveButton("Usuń") { _, _ ->
-                deleteAt(pos)
-                Toast.makeText(this, "Usunięto trening", Toast.LENGTH_SHORT).show()
+                lifecycleScope.launch {
+                    repo.delete(item)
+                    Toast.makeText(this@HistoryActivity, "Usunięto trening", Toast.LENGTH_SHORT).show()
+                }
             }
             .setNegativeButton("Anuluj", null)
             .show()
-    }
-
-    private fun deleteAt(pos: Int) {
-        val prefs = getSharedPreferences(prefsName, Context.MODE_PRIVATE)
-        val jsonStr = prefs.getString(keyHistory, "[]") ?: "[]"
-        try {
-            val arr = JSONArray(jsonStr)
-            val newArr = JSONArray()
-            for (i in 0 until arr.length()) {
-                if (i == pos) continue
-                newArr.put(arr.get(i))
-            }
-            saveHistoryArray(newArr)
-        } catch (e: Exception) {
-            // fallback: reload
-            loadHistory()
-        }
     }
 
     private fun confirmClearAll() {
@@ -110,7 +84,9 @@ class HistoryActivity : AppCompatActivity() {
             .setTitle("Wyczyść historię")
             .setMessage("Czy na pewno usunąć wszystkie zapisane treningi?")
             .setPositiveButton("Tak") { _, _ ->
-                saveHistoryArray(JSONArray())
+                lifecycleScope.launch {
+                    repo.deleteAll()
+                }
             }
             .setNegativeButton("Nie", null)
             .show()
@@ -118,23 +94,12 @@ class HistoryActivity : AppCompatActivity() {
 
     private fun openSummaryFor(pos: Int) {
         val item = items.getOrNull(pos) ?: return
-        // read fields safely and forward to SummaryActivity
-        val duration = item.optLong("duration_sec", 0L)
-        val distance = item.optDouble("distance_m", 0.0)
-        val rounds = item.optInt("rounds", 0)
-        val mode = item.optString("mode", "Indoor")
-        val route = try {
-            val r = item.optJSONArray("route")
-            r?.toString() ?: "[]"
-        } catch (e: Exception) { "[]" }
-
         val intent = Intent(this, SummaryActivity::class.java)
-        intent.putExtra(SummaryActivity.EXTRA_DURATION_SEC, duration)
-        intent.putExtra(SummaryActivity.EXTRA_DISTANCE_M, distance)
-        intent.putExtra(SummaryActivity.EXTRA_ROUNDS, rounds)
-        intent.putExtra(SummaryActivity.EXTRA_MODE, mode)
-        intent.putExtra(SummaryActivity.EXTRA_ROUTE_JSON, route)
-        // inform SummaryActivity that we open an already-saved record
+        intent.putExtra(SummaryActivity.EXTRA_DURATION_SEC, item.durationSec)
+        intent.putExtra(SummaryActivity.EXTRA_DISTANCE_M, item.distanceM)
+        intent.putExtra(SummaryActivity.EXTRA_ROUNDS, item.rounds)
+        intent.putExtra(SummaryActivity.EXTRA_MODE, item.mode)
+        intent.putExtra(SummaryActivity.EXTRA_ROUTE_JSON, item.routeJson)
         intent.putExtra(SummaryActivity.EXTRA_FROM_HISTORY, true)
         startActivity(intent)
     }
@@ -143,9 +108,9 @@ class HistoryActivity : AppCompatActivity() {
         return if (ts <= 0L) "-" else DateFormat.getDateTimeInstance().format(Date(ts))
     }
 
-    // Adapter inside file for convenience (you can split to separate file)
+    // Adapter for TrainingRecord
     class HistoryAdapter(
-        private val items: List<JSONObject>,
+        private val items: List<TrainingRecord>,
         private val onClick: (Int) -> Unit,
         private val onLongClick: (Int) -> Unit
     ) : RecyclerView.Adapter<HistoryAdapter.VH>() {
@@ -168,16 +133,11 @@ class HistoryActivity : AppCompatActivity() {
             private val tvDuration: TextView = view.findViewById(R.id.tvHistDuration)
             private val tvDistance: TextView = view.findViewById(R.id.tvHistDistance)
 
-            fun bind(obj: JSONObject, pos: Int, onClick: (Int) -> Unit, onLongClick: (Int) -> Unit) {
-                val ts = obj.optLong("timestamp", 0L)
-                val duration = obj.optLong("duration_sec", 0L)
-                val distance = obj.optDouble("distance_m", 0.0)
-                val mode = obj.optString("mode", "Indoor")
-
-                tvDate.text = if (ts > 0L) DateFormat.getDateTimeInstance().format(Date(ts)) else "-"
-                tvMode.text = mode
-                tvDuration.text = formatDuration(duration)
-                tvDistance.text = formatDistance(distance)
+            fun bind(obj: TrainingRecord, pos: Int, onClick: (Int) -> Unit, onLongClick: (Int) -> Unit) {
+                tvDate.text = if (obj.timestamp > 0L) DateFormat.getDateTimeInstance().format(Date(obj.timestamp)) else "-"
+                tvMode.text = obj.mode
+                tvDuration.text = formatDuration(obj.durationSec)
+                tvDistance.text = formatDistance(obj.distanceM)
 
                 itemView.setOnClickListener { onClick(bindingAdapterPosition) }
                 itemView.setOnLongClickListener {
@@ -186,6 +146,7 @@ class HistoryActivity : AppCompatActivity() {
                 }
             }
 
+            @SuppressLint("DefaultLocale")
             private fun formatDuration(sec: Long): String {
                 val s = sec % 60
                 val m = (sec / 60) % 60
