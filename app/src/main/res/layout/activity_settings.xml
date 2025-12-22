@@ -82,20 +82,17 @@
         android:layout_marginBottom="12dp"/>
 
     <ScrollView
-        android:layout_width="383dp"
-        android:layout_height="330dp"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
         android:fillViewport="true">
         <!-- Lista interwałów: zajmuje całą dostępną przestrzeń -->
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/rvIntervals"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:clipToPadding="false"
-            android:maxHeight="300dp"
             android:nestedScrollingEnabled="false"
-            android:overScrollMode="never"
-            android:paddingBottom="8dp" />
+            android:overScrollMode="never" />
     </ScrollView>
 
     <!-- Przyciski Zapisz / Powrót -->
@@ -104,7 +101,8 @@
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:weightSum="2"
-        android:layout_marginBottom="8dp">
+        android:layout_marginBottom="8dp"
+        android:layout_marginTop="8dp">
 
         <Button
             android:id="@+id/btnSave"

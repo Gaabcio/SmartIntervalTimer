@@ -561,6 +561,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         tvPhaseInfo.text = "Odpoczynek — Runda $currentRound z $rounds"
         speak("Odpoczynek! Runda $currentRound z $rounds")
 
+        updateUIButtons()
+
         timer?.cancel()
         timer = object : CountDownTimer(remainingTime, 1000) {
             override fun onTick(millisUntilFinished: Long) {
