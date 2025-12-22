@@ -1,96 +1,160 @@
 <?xml version="1.0" encoding="utf-8"?>
-
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/mainLayout"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:gravity="center"
-    android:background="@color/white"
-    android:padding="24dp">
+    android:fillViewport="true">
 
-    <TextView
-        android:id="@+id/tvTimer"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="16dp"
-        android:text="00:00"
-        android:textColor="@color/black"
-        android:textSize="60dp"
-        android:textStyle="bold" />
-
-    <TextView
-        android:id="@+id/tvPhaseInfo"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text=""
-        android:textSize="18sp"
-        android:layout_marginBottom="8dp"
-        android:textColor="@android:color/holo_blue_dark"/>
-
-    <TextView
-        android:id="@+id/tvLiveDistance"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="Dystans: 0 m"
-        android:textSize="14sp"
-        android:layout_marginBottom="12dp"
-        android:visibility="gone"
-        android:textColor="@android:color/black"/>
-
-    <androidx.appcompat.widget.SwitchCompat
-        android:id="@+id/switchOutdoor"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="Outdoor (śledzenie GPS)"
-        android:checked="false"
-        android:layout_marginBottom="16dp"/>
-
-    <com.google.android.gms.maps.MapView
-        android:id="@+id/mapView"
+    <LinearLayout
+        android:id="@+id/mainLayout"
         android:layout_width="match_parent"
-        android:layout_height="250dp"
-        android:layout_marginBottom="16dp"
-        android:visibility="gone" />
-
-    <Button
-        android:id="@+id/btnStart"
-        android:text="START"
-        android:layout_width="200dp"
-        android:layout_height="wrap_content" />
-
-    <Button
-        android:id="@+id/btnPause"
-        android:text="PAUZA"
-        android:layout_width="200dp"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp" />
+        android:orientation="vertical"
+        android:gravity="center"
+        android:padding="24dp">
 
-    <Button
-        android:id="@+id/btnStop"
-        android:text="STOP"
-        android:layout_width="200dp"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp" />
+        <!-- Timer Display -->
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="24dp"
+            app:cardElevation="4dp"
+            app:cardCornerRadius="16dp"
+            app:cardBackgroundColor="?attr/colorSurfaceContainer">
 
-    <Button
-        android:id="@+id/btnHistory"
-        android:text="Historia"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="16dp" />
+            <TextView
+                android:id="@+id/tvTimer"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="00:00"
+                android:textSize="64sp"
+                android:textStyle="bold"
+                android:textColor="?attr/colorOnSurface"
+                android:fontFamily="sans-serif-medium"
+                android:padding="32dp" />
+        </com.google.android.material.card.MaterialCardView>
 
-    <Button
-        android:id="@+id/btnSettings"
-        android:text="⚙️ Ustaw Interwał"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="24dp" />
+        <!-- Phase Info -->
+        <TextView
+            android:id="@+id/tvPhaseInfo"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text=""
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="8dp"
+            android:textColor="?attr/colorPrimary"/>
 
-    <Button
-        android:id="@+id/btnVoice"
-        android:text="🎙️ Komenda głosowa"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="24dp" />
-</LinearLayout>
+        <!-- Live Distance -->
+        <TextView
+            android:id="@+id/tvLiveDistance"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Dystans:  0 m"
+            android:textSize="14sp"
+            android:layout_marginBottom="16dp"
+            android:visibility="gone"
+            android:textColor="?attr/colorOnSurfaceVariant"/>
+
+        <!-- Outdoor Switch -->
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/switchOutdoor"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Outdoor (śledzenie GPS)"
+            android:checked="false"
+            android:layout_marginBottom="16dp"/>
+
+        <!-- Map View -->
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="24dp"
+            android:visibility="gone"
+            app:cardElevation="2dp"
+            app:cardCornerRadius="12dp">
+
+            <com.google.android.gms.maps.MapView
+                android:id="@+id/mapView"
+                android:layout_width="match_parent"
+                android:layout_height="250dp" />
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Main Control Buttons -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnStart"
+            style="@style/Widget.Material3.Button"
+            android:text="START"
+            android:layout_width="match_parent"
+            android:layout_height="64dp"
+            android:textSize="18sp"
+            app:cornerRadius="12dp"
+            app:icon="@android:drawable/ic_media_play"
+            app:iconGravity="textStart" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnPause"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:text="PAUZA"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:layout_marginTop="12dp"
+            app:cornerRadius="12dp"
+            app:icon="@android:drawable/ic_media_pause"
+            app:iconGravity="textStart" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnStop"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:text="STOP"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:layout_marginTop="12dp"
+            app:cornerRadius="12dp"
+            app:strokeColor="?attr/colorError"
+            android:textColor="?attr/colorError"
+            app:icon="@android:drawable/ic_delete"
+            app:iconGravity="textStart"
+            app:iconTint="?attr/colorError" />
+
+        <!-- Secondary Actions -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginTop="24dp"
+            android:gravity="center">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnHistory"
+                style="@style/Widget.Material3.Button.OutlinedButton.Icon"
+                android:text="Historia"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginEnd="8dp"
+                app:icon="@android:drawable/ic_menu_recent_history"
+                app:iconGravity="textStart" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnSettings"
+                style="@style/Widget.Material3.Button.OutlinedButton.Icon"
+                android:text="Ustawienia"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="8dp"
+                app:icon="@android:drawable/ic_menu_preferences"
+                app:iconGravity="textStart" />
+        </LinearLayout>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnVoice"
+            style="@style/Widget.Material3.Button.TextButton.Icon"
+            android:text="🎙️ Komenda głosowa"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp" />
+
+    </LinearLayout>
+</ScrollView>

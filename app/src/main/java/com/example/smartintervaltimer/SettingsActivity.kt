@@ -11,6 +11,8 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.Switch
 import android.widget.Toast
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.textfield.TextInputEditText
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -21,8 +23,8 @@ class SettingsActivity : AppCompatActivity() {
 
     private lateinit var switchRestAfterEach: Switch
     private lateinit var rvIntervals: RecyclerView
-    private lateinit var etRest: EditText
-    private lateinit var etRounds: EditText
+    private lateinit var etRest: TextInputEditText
+    private lateinit var etRounds: TextInputEditText
     private lateinit var btnSave: Button
     private lateinit var btnBack: Button
     private lateinit var btnAddInterval: Button
@@ -122,10 +124,10 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun showAddIntervalDialog() {
         val dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_add_interval, null)
-        val etName = dialogView.findViewById<EditText>(R.id.etNewIntervalName)
-        val etDuration = dialogView.findViewById<EditText>(R.id.etNewIntervalDuration)
+        val etName = dialogView.findViewById<TextInputEditText>(R.id.etNewIntervalName)
+        val etDuration = dialogView.findViewById<TextInputEditText>(R.id.etNewIntervalDuration)
 
-        val dialog = AlertDialog.Builder(this)
+        val dialog = MaterialAlertDialogBuilder(this)
             .setTitle("Dodaj interwał")
             .setView(dialogView)
             .setPositiveButton("Dodaj", null)
@@ -185,7 +187,7 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         // If dirty, confirm with user
-        AlertDialog.Builder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle("Niezapisane zmiany")
             .setMessage("Masz niezapisane zmiany. Co chcesz zrobić?")
             .setPositiveButton("Zapisz") { _, _ ->

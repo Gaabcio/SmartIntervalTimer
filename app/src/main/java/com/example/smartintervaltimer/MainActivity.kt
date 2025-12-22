@@ -17,6 +17,7 @@ import androidx.core.app.ActivityCompat
 import com.google.android.gms.location.*
 import com.google.android.gms.maps.*
 import com.google.android.gms.maps.model.*
+import com.google.android.material.textfield.TextInputEditText
 import org.json.JSONArray
 import java.util.*
 import android.content.ActivityNotFoundException
@@ -235,7 +236,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
 
         if (wasIdle) {
             remainingTime = workIntervals.getOrNull(0)?.times(1000L) ?: 30 * 1000L
-            tvTimer.text = String.format("00:%02d", (remainingTime / 1000).toInt())
+            tvTimer.text = formatTime(remainingTime/1000)
             tvPhaseInfo.text = "${workNames.getOrNull(currentWorkIndex) ?: "Work"} — Runda $currentRound z $rounds"
         } else {
             tvPhaseInfo.text = "${workNames.getOrNull(currentWorkIndex) ?: "Work"} — Runda $currentRound z $rounds"
@@ -255,7 +256,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
                     // jeśli idle, ustaw timer na pierwszy interwał
                     currentWorkIndex = 0
                     remainingTime = (workIntervals.getOrNull(0) ?: 30) * 1000L
-                    tvTimer.text = String.format("00:%02d", (remainingTime / 1000).toInt())
+                    tvTimer.text =formatTime(remainingTime/1000)
                 }
                 // zaktualizuj informację phase (nazwa sekcji + rundy)
                 tvPhaseInfo.text = "${workNames.getOrNull(currentWorkIndex) ?: "Work"} — Runda $currentRound z $rounds"

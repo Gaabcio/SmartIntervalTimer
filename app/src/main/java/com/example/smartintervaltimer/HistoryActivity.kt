@@ -16,6 +16,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.DividerItemDecoration
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.chip.Chip
 import com.example.smartintervaltimer.data.TrainingRecord
 import com.example.smartintervaltimer.data.TrainingRepository
 import kotlinx.coroutines.launch
@@ -66,7 +68,7 @@ class HistoryActivity : AppCompatActivity() {
     private fun confirmDeleteAt(pos: Int) {
         val item = items.getOrNull(pos) ?: return
         val dateStr = formatTimestamp(item.timestamp)
-        AlertDialog.Builder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle("Usuń rekord")
             .setMessage("Czy na pewno chcesz usunąć trening z dnia $dateStr?")
             .setPositiveButton("Usuń") { _, _ ->
@@ -80,7 +82,7 @@ class HistoryActivity : AppCompatActivity() {
     }
 
     private fun confirmClearAll() {
-        AlertDialog.Builder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle("Wyczyść historię")
             .setMessage("Czy na pewno usunąć wszystkie zapisane treningi?")
             .setPositiveButton("Tak") { _, _ ->
@@ -129,7 +131,8 @@ class HistoryActivity : AppCompatActivity() {
 
         class VH(view: View) : RecyclerView.ViewHolder(view) {
             private val tvDate: TextView = view.findViewById(R.id.tvHistDate)
-            private val tvMode: TextView = view.findViewById(R.id.tvHistMode)
+            private val tvMode:  Chip = view.findViewById(R. id.tvHistMode)
+
             private val tvDuration: TextView = view.findViewById(R.id.tvHistDuration)
             private val tvDistance: TextView = view.findViewById(R.id.tvHistDistance)
 
