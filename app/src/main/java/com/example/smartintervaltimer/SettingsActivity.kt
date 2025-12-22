@@ -7,7 +7,7 @@ import android.os.Bundle
 import android.util.Log
 import android.view.LayoutInflater
 import android.widget.Button
-import android.widget.Switch
+import com.google.android.material.materialswitch.MaterialSwitch
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -19,7 +19,7 @@ import org.json.JSONObject
 
 class SettingsActivity : AppCompatActivity() {
 
-    private lateinit var switchRestAfterEach: Switch
+    private lateinit var switchRestAfterEach: MaterialSwitch
     private lateinit var rvIntervals: RecyclerView
     private lateinit var etRest: TextInputEditText
     private lateinit var etRounds: TextInputEditText

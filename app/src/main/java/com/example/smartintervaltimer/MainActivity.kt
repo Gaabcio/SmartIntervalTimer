@@ -695,13 +695,20 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == LOCATION_REQUEST_CODE) {
             if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                startOutdoorTracking()
-                // Jeżeli był wymagany dostęp do lokalizacji przy rozpoczęciu treningu -> wznowienie
-                if (!isRunning && !isPaused) {
-                    startWork()
+                // Zgoda udzielona - uruchom tracking
+                if (isOutdoorMode) {
+                    startOutdoorTracking()
+                }
+                // Jeśli czekaliśmy na zgodę przed startem treningu
+                if (! isRunning && !isPaused && isOutdoorMode) {
+                    startTraining()
                 }
             } else {
-                Toast.makeText(this, "Brak zgody na lokalizację. Tryb outdoor nieaktywowany.", Toast.LENGTH_SHORT).show()
+                // Zgoda odrzucona
+                Toast.makeText(this, "Bez zgody na lokalizację tryb Outdoor nie będzie działać.", Toast.LENGTH_LONG).show()
+                // Automatycznie wyłącz tryb Outdoor
+                switchOutdoor. isChecked = false
+                isOutdoorMode = false
             }
         }
     }
