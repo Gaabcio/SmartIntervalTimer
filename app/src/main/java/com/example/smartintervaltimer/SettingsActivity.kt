@@ -1,21 +1,19 @@
 package com.example.smartintervaltimer
 
 import android.annotation.SuppressLint
-import android.app.AlertDialog
 import android.app.Activity
 import android.content.Context
 import android.os.Bundle
 import android.util.Log
 import android.view.LayoutInflater
 import android.widget.Button
-import android.widget.EditText
 import android.widget.Switch
 import android.widget.Toast
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.textfield.TextInputEditText
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.textfield.TextInputEditText
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -48,12 +46,10 @@ class SettingsActivity : AppCompatActivity() {
         btnAddInterval = findViewById(R.id.btnAddInterval)
         switchRestAfterEach = findViewById(R.id.switchRestAfterEach)
 
-
         val prefs = getSharedPreferences("trainer_prefs", Context.MODE_PRIVATE)
         switchRestAfterEach.isChecked = prefs.getBoolean("rest_after_each_interval", false)
 
-
-        // load intervals (JSON stored under work_intervals) or fallback to work_time
+        // Load intervals (JSON stored under work_intervals) or fallback to work_time
         val intervalsList = mutableListOf<IntervalItem>()
         val intervalsJson = prefs.getString("work_intervals", null)
         if (intervalsJson != null) {
@@ -77,7 +73,7 @@ class SettingsActivity : AppCompatActivity() {
         etRest.setText(prefs.getInt("rest_time", 10).toString())
         etRounds.setText(prefs.getInt("rounds", 8).toString())
 
-        // Adapter: onRemove only modifies in-memory list and marks dirty; no auto-save, no setResult
+        // Adapter:  onRemove only modifies in-memory list and marks dirty; no auto-save, no setResult
         adapter = IntervalAdapter(intervalsList.toMutableList(),
             onRemove = { position ->
                 if (adapter.itemCount <= 1) {
@@ -96,121 +92,95 @@ class SettingsActivity : AppCompatActivity() {
         rvIntervals.adapter = adapter
 
         btnAddInterval.setOnClickListener {
-            showAddIntervalDialog()
+            val dialogView = layoutInflater.inflate(R.layout.dialog_add_interval, null)
+            val etName = dialogView.findViewById<TextInputEditText>(R.id.etNewIntervalName)
+            val etDuration = dialogView.findViewById<TextInputEditText>(R.id. etNewIntervalDuration)
+
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Dodaj nowy interwał")
+                .setView(dialogView)
+                .setPositiveButton("Dodaj") { _, _ ->
+                    val name = etName.text.toString().ifBlank { "Work ${adapter. itemCount + 1}" }
+                    val dur = etDuration.text.toString().toIntOrNull() ?: 30
+                    adapter.add(IntervalItem(name, dur))
+                    dirty = true
+                    Log. d(TAG, "Added interval:  $name, $dur sec; dirty=$dirty")
+                }
+                .setNegativeButton("Anuluj", null)
+                .show()
         }
 
+        // Watch for changes in rest/rounds EditTexts
+        etRest.setOnFocusChangeListener { _, _ -> dirty = true }
+        etRounds.setOnFocusChangeListener { _, _ -> dirty = true }
+
+        // Watch for switch changes
+        switchRestAfterEach.setOnCheckedChangeListener { _, _ -> dirty = true }
+
+        // btnSave: save everything and setResult OK
         btnSave.setOnClickListener {
-            // validate and save from adapter items and rest/rounds fields
-            val rest = etRest.text.toString().toIntOrNull() ?: 10
-            val rounds = etRounds.text.toString().toIntOrNull() ?: 8
-
-            val items = adapter.getItems().filter { it.duration > 0 }
-            if (items.isEmpty()) {
-                Toast.makeText(this, "Dodaj przynajmniej jeden poprawny interwał", Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
-            }
-
-            // persist
-            saveIntervalsToPrefs(restOverride = rest, roundsOverride = rounds)
-            dirty = false
-            setResult(Activity.RESULT_OK)
+            saveSettings()
             Toast.makeText(this, "Ustawienia zapisane ✅", Toast.LENGTH_SHORT).show()
-            Log.d(TAG, "Saved intervals to prefs; dirty=$dirty")
-            // remain on this screen by design
+            setResult(Activity.RESULT_OK)
+            finish()
         }
 
-        btnBack.setOnClickListener { onBackPressed() }
-    }
-
-    private fun showAddIntervalDialog() {
-        val dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_add_interval, null)
-        val etName = dialogView.findViewById<TextInputEditText>(R.id.etNewIntervalName)
-        val etDuration = dialogView.findViewById<TextInputEditText>(R.id.etNewIntervalDuration)
-
-        val dialog = MaterialAlertDialogBuilder(this)
-            .setTitle("Dodaj interwał")
-            .setView(dialogView)
-            .setPositiveButton("Dodaj", null)
-            .setNegativeButton("Anuluj", null)
-            .create()
-
-        dialog.setOnShowListener {
-            val addBtn = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-            addBtn.setOnClickListener {
-                val name = etName.text.toString().trim().ifBlank { "Work ${adapter.itemCount + 1}" }
-                val dur = etDuration.text.toString().toIntOrNull() ?: 0
-                if (dur <= 0) {
-                    Toast.makeText(this, "Podaj czas trwania w sekundach (>=1)", Toast.LENGTH_SHORT).show()
-                    return@setOnClickListener
-                }
-                val newItem = IntervalItem(name, dur)
-                // Use adapter.add which performs notifyItemInserted internally
-                adapter.add(newItem)
-                dirty = true
-                // only scroll, do NOT call notifyItemInserted here (avoid double notify)
-                rvIntervals.post {
-                    rvIntervals.smoothScrollToPosition(adapter.itemCount - 1)
-                }
-                Toast.makeText(this, "Dodano interwał (zmiany niezapisane): $name ($dur s)", Toast.LENGTH_SHORT).show()
-                Log.d(TAG, "Added interval: $name ($dur s); dirty=$dirty")
-                dialog.dismiss()
-            }
+        // btnBack: ask if dirty, otherwise just go back
+        btnBack.setOnClickListener {
+            onBackPressed()
         }
-
-        dialog.show()
     }
 
-    private fun saveIntervalsToPrefs(restOverride: Int? = null, roundsOverride: Int? = null) {
+    private fun saveSettings() {
         val prefs = getSharedPreferences("trainer_prefs", Context.MODE_PRIVATE)
         val editor = prefs.edit()
-        val arr = JSONArray()
-        val items = adapter.getItems()
-        for (item in items) {
-            val obj = JSONObject()
-            obj.put("name", item.name.ifBlank { "Work" })
-            obj.put("duration", item.duration)
-            arr.put(obj)
-        }
-        editor.putString("work_intervals", arr.toString())
-        if (items.isNotEmpty()) editor.putInt("work_time", items.first().duration)
-        if (restOverride != null) editor.putInt("rest_time", restOverride) else editor.putInt("rest_time", etRest.text.toString().toIntOrNull() ?: 10)
-        if (roundsOverride != null) editor.putInt("rounds", roundsOverride) else editor.putInt("rounds", etRounds.text.toString().toIntOrNull() ?: 8)
+
+        // Save rest time
+        val restVal = etRest.text.toString().toIntOrNull() ?: 10
+        editor.putInt("rest_time", restVal)
+
+        // Save rounds
+        val roundsVal = etRounds.text.toString().toIntOrNull() ?: 8
+        editor. putInt("rounds", roundsVal)
+
+        // Save rest after each interval switch
         editor.putBoolean("rest_after_each_interval", switchRestAfterEach.isChecked)
+
+        // Save intervals as JSON
+        val intervalsArray = JSONArray()
+        for (item in adapter.getItems()) {
+            val obj = JSONObject()
+            obj.put("name", item.name)
+            obj.put("duration", item.duration)
+            intervalsArray.put(obj)
+        }
+        editor.putString("work_intervals", intervalsArray.toString())
+
         editor.apply()
+        dirty = false
+        Log.d(TAG, "Settings saved.  Intervals JSON: ${intervalsArray.toString()}")
     }
 
     @SuppressLint("GestureBackNavigation")
     override fun onBackPressed() {
-        if (!dirty) {
-            super.onBackPressed()
-            return
-        }
-
-        // If dirty, confirm with user
-        MaterialAlertDialogBuilder(this)
-            .setTitle("Niezapisane zmiany")
-            .setMessage("Masz niezapisane zmiany. Co chcesz zrobić?")
-            .setPositiveButton("Zapisz") { _, _ ->
-                val rest = etRest.text.toString().toIntOrNull() ?: 10
-                val rounds = etRounds.text.toString().toIntOrNull() ?: 8
-                val items = adapter.getItems().filter { it.duration > 0 }
-                if (items.isEmpty()) {
-                    Toast.makeText(this, "Dodaj przynajmniej jeden poprawny interwał", Toast.LENGTH_SHORT).show()
-                    return@setPositiveButton
+        if (dirty) {
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Niezapisane zmiany")
+                .setMessage("Czy chcesz zapisać zmiany przed wyjściem?")
+                .setPositiveButton("Zapisz") { _, _ ->
+                    saveSettings()
+                    Toast. makeText(this, "Ustawienia zapisane ✅", Toast.LENGTH_SHORT).show()
+                    super.onBackPressed()
                 }
-                saveIntervalsToPrefs(restOverride = rest, roundsOverride = rounds)
-                dirty = false
-                setResult(Activity.RESULT_OK)
-                Toast.makeText(this, "Ustawienia zapisane ✅", Toast.LENGTH_SHORT).show()
-                super.onBackPressed()
-            }
-            .setNegativeButton("Odrzuć") { _, _ ->
-                // Discard changes and go back
-                dirty = false
-                Toast.makeText(this, "Zmiany odrzucone", Toast.LENGTH_SHORT).show()
-                super.onBackPressed()
-            }
-            .setNeutralButton("Anuluj", null)
-            .show()
+                .setNegativeButton("Odrzuć") { _, _ ->
+                    dirty = false
+                    Toast.makeText(this, "Zmiany odrzucone", Toast.LENGTH_SHORT).show()
+                    super.onBackPressed()
+                }
+                . setNeutralButton("Anuluj", null)
+                .show()
+        } else {
+            super.onBackPressed()
+        }
     }
 }
