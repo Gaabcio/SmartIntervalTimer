@@ -21,7 +21,7 @@ class IntervalAdapter(
         return VH(v)
     }
 
-    override fun onBindViewHolder(holder: VH, position:  Int) {
+    override fun onBindViewHolder(holder: VH, position: Int) {
         holder.bind(items[position])
     }
 
@@ -56,7 +56,7 @@ class IntervalAdapter(
             etDuration.setText(item.duration.toString())
 
             nameWatcher = object : TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, start: Int, count:  Int, after: Int) {}
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
                     val pos = bindingAdapterPosition.takeIf { it != RecyclerView.NO_POSITION } ?:  return
                     items[pos]. name = s?.toString() ?: ""

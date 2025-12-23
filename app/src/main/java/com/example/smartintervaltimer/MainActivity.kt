@@ -60,6 +60,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
 
     // Map
     private lateinit var mapView: MapView
+    private lateinit var mapCard: com.google.android.material.card.MaterialCardView
     private var googleMap: GoogleMap? = null
     private val routePoints = mutableListOf<LatLng>()
     private var fusedLocationProvider: FusedLocationProviderClient? = null
@@ -91,6 +92,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         layout = findViewById(R.id.mainLayout)
         switchOutdoor = findViewById(R.id.switchOutdoor)
         mapView = findViewById(R.id.mapView)
+        mapCard = findViewById(R.id.mapCard)
 
         val btnStart = findViewById<Button>(R.id.btnStart)
         val btnPause = findViewById<Button>(R.id.btnPause)
@@ -125,19 +127,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         switchOutdoor.setOnCheckedChangeListener { _, isChecked ->
             isOutdoorMode = isChecked
             if (isOutdoorMode) {
-                mapView.visibility = View.VISIBLE
-            } else {
-                mapView.visibility = View.GONE
-            }
-        }
-
-        switchOutdoor.setOnCheckedChangeListener { _, isChecked ->
-            isOutdoorMode = isChecked
-            if (isOutdoorMode) {
-                mapView.visibility = View.VISIBLE
+                mapCard.visibility = View.VISIBLE
                 tvLiveDistance.visibility = View.VISIBLE
             } else {
-                mapView.visibility = View.GONE
+                mapCard.visibility = View.GONE
                 tvLiveDistance.visibility = View.GONE
             }
         }
@@ -210,6 +203,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
     override fun onMapReady(gMap: GoogleMap) {
         googleMap = gMap
         googleMap?.uiSettings?.isZoomControlsEnabled = true
+        googleMap?.uiSettings?.isMyLocationButtonEnabled = true
         googleMap?.isMyLocationEnabled = false // włączamy tylko jeśli mamy zgodę
 
         // Gdy tryb Outdoor jest aktywny
@@ -461,11 +455,21 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
     // Rysowanie trasy na mapie
     private fun updateRouteOnMap() {
         googleMap ?: return
-        if (routePoints.isNotEmpty()) {
-            googleMap!!.clear()
+        if (routePoints.isEmpty()) return  // ← DODAJ TO
+
+        googleMap!! .clear()
+
+        if (routePoints.size == 1) {
+            // Tylko jeden punkt - pokaż marker Start
+            googleMap!!.addMarker(
+                MarkerOptions().position(routePoints.first()).title("Start")
+            )
+            googleMap!!.moveCamera(CameraUpdateFactory.newLatLngZoom(routePoints.first(), 17f))
+        } else {
+            // Wiele punktów - rysuj trasę
             val polylineOptions = PolylineOptions()
                 .addAll(routePoints)
-                .color(0xFF2196F3.toInt()) // niebieska linia
+                .color(0xFF2196F3.toInt())
                 .width(8f)
             googleMap!!.addPolyline(polylineOptions)
 
@@ -478,8 +482,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
 
             // Ustaw kamerę na bieżącą pozycję
             googleMap!!.moveCamera(
-                CameraUpdateFactory.newLatLngZoom(routePoints.last(), 17f)
-            )
+                CameraUpdateFactory.newLatLngZoom(routePoints.last(), 17f))
         }
     }
 

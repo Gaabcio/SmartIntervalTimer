@@ -18,6 +18,7 @@
         android:textAppearance="@style/TextAppearance.Material3.HeadlineMedium"
         android:textColor="?attr/colorOnSurface"
         android:layout_marginBottom="16dp"
+        android:layout_marginTop="16dp"
         android:gravity="center" />
 
     <!-- Rest Time Input -->
@@ -100,7 +101,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnBack"
-            style="@style/Widget.Material3.Button.TextButton"
+            style="@style/Widget.Material3.Button.OutlinedButton"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
