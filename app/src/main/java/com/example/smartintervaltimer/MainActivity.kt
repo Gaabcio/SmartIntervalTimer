@@ -394,8 +394,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
 
         // Nasłuchiwanie pozycji
         val request = LocationRequest.create().apply {
-            interval = 3000
+            interval = 5000
             fastestInterval = 2000
+            smallestDisplacement = 5.0f
             priority = LocationRequest.PRIORITY_HIGH_ACCURACY
         }
         locCallback = object : LocationCallback() {
@@ -407,6 +408,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
                 val accuracy = location.accuracy // meters
                 if (accuracy > 25.0f) {
                     // ignore very imprecise fixes (tweak threshold as necessary)
+                    return
                 } else {
                     val currentLoc = android.location.Location("curr")
                     currentLoc.latitude = location.latitude
@@ -415,8 +417,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
                     previousLocation?.let { prev ->
                         val added = prev.distanceTo(currentLoc) // meters
                         // ignore very small jumps (GPS jitter) and unrealistic large jumps
-                        val minAcceptable = 2.0f // meters
-                        val maxAcceptable = 200.0f // meters per update (safety)
+                        val minAcceptable = 5.0f // meters
+                        val maxAcceptable = 100.0f // meters per update (safety)
+                        if (location.speed < 0.5f) return
                         if (added >= minAcceptable && added <= maxAcceptable) {
                             totalDistanceMeters += added.toDouble()
                         }
@@ -616,20 +619,21 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
             startActivity(intent)
 
             // --- dotychczasowa logika kończąca trening ---
-            tvPhaseInfo.text = "Koniec treningu!"
-            speak("Koniec treningu!")
-            tvTimer.text = "00:00"
-            vibrate()
+            timer?.cancel()
             isRunning = false
-            remainingTime = 0L
             isPaused = false
-            currentWorkIndex = 0
+            
+            resetTrainingView()
 
-            // (opcjonalnie) wyczyść trasę tutaj lub zostaw do podglądu w SummaryActivity:
-            // routePoints.clear()
-            // googleMap?.clear()
+            speak("Koniec treningu!")
+            vibrate()
+
+            if (isOutdoorMode) {
+                routePoints.clear()
+                googleMap?.clear()
+            }
+            updateUIButtons()
         } else {
-            // start next work sequence from beginning
             currentWorkIndex = 0
             startWork()
         }
