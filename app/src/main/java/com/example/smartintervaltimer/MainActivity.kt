@@ -1,6 +1,7 @@
 package com.example.smartintervaltimer
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.widget.Button
 import android.content.Context
@@ -87,6 +88,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         private const val NOTIFICATION_PERMISSION_CODE = 333
     }
 
+    @SuppressLint("UnspecifiedRegisterReceiverFlag")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
@@ -124,7 +126,13 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
             addAction("TIMER_ACTION_RESUME")
             addAction("TIMER_ACTION_STOP")
         }
-        registerReceiver(timerBroadcastReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(timerBroadcastReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(timerBroadcastReceiver, filter)
+        }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (ActivityCompat.checkSelfPermission(

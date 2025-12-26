@@ -1,13 +1,16 @@
 package com.example.smartintervaltimer
 
 import android.annotation.SuppressLint
-import android.app.*
-import android.content.Context
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
 import android.content.Intent
 import android.os.Build
-import android.os. IBinder
+import android.os.IBinder
 import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
+import androidx.media.app.NotificationCompat as MediaNotificationCompat
 
 class TimerService : Service() {
 
@@ -33,17 +36,31 @@ class TimerService : Service() {
     }
 
     @SuppressLint("ForegroundServiceType")
-    override fun onStartCommand(intent: Intent?, flags: Int, startId:  Int): Int {
+    override fun onStartCommand(intent: Intent?, flags:  Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_PAUSE -> {
-                sendBroadcast(Intent("TIMER_ACTION_PAUSE"))
+                val broadcastIntent = Intent("TIMER_ACTION_PAUSE").apply {
+                    setPackage(packageName)
+                }
+                sendBroadcast(broadcastIntent)
             }
             ACTION_RESUME -> {
-                sendBroadcast(Intent("TIMER_ACTION_RESUME"))
+                val broadcastIntent = Intent("TIMER_ACTION_RESUME").apply {
+                    setPackage(packageName)
+                }
+                sendBroadcast(broadcastIntent)
             }
             ACTION_STOP -> {
-                sendBroadcast(Intent("TIMER_ACTION_STOP"))
-                stopForeground(STOP_FOREGROUND_REMOVE)
+                val broadcastIntent = Intent("TIMER_ACTION_STOP").apply {
+                    setPackage(packageName)
+                }
+                sendBroadcast(broadcastIntent)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                } else {
+                    @Suppress("DEPRECATION")
+                    stopForeground(true)
+                }
                 stopSelf()
                 return START_NOT_STICKY
             }
@@ -61,14 +78,17 @@ class TimerService : Service() {
     }
 
     private fun createNotificationChannel() {
-        if (Build.VERSION. SDK_INT >= Build.VERSION_CODES.O) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
                 "Trening Timer",
-                NotificationManager. IMPORTANCE_LOW
+                NotificationManager.IMPORTANCE_HIGH
             ).apply {
                 description = "Powiadomienia treningu interwałowego"
                 setShowBadge(false)
+                lockscreenVisibility = Notification. VISIBILITY_PUBLIC
+                enableLights(false)
+                enableVibration(false)
             }
             val notificationManager = getSystemService(NotificationManager::class.java)
             notificationManager.createNotificationChannel(channel)
@@ -89,7 +109,6 @@ class TimerService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        // Przyciski akcji
         val pauseResumeIntent = Intent(this, TimerService::class.java).apply {
             action = if (isPaused) ACTION_RESUME else ACTION_PAUSE
         }
@@ -101,26 +120,40 @@ class TimerService : Service() {
         val stopIntent = Intent(this, TimerService::class.java).apply {
             action = ACTION_STOP
         }
-        val stopPendingIntent = PendingIntent.getService(
+        val stopPendingIntent = PendingIntent. getService(
             this, 2, stopIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent. FLAG_IMMUTABLE
         )
 
-        val pauseResumeIcon = if (isPaused) android.R.drawable.ic_media_play else android.R.drawable.ic_media_pause
+        val pauseResumeIcon = if (isPaused) {
+            android.R.drawable.ic_media_play
+        } else {
+            android.R.drawable.ic_media_pause
+        }
         val pauseResumeText = if (isPaused) "Wznów" else "Pauza"
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle(phase)
-            .setContentText("Pozostało: $remainingTime  •  Łącznie: $totalTime")
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setOngoing(true)
+            .setContentTitle(phase)
+            .setContentText("⏱ $remainingTime  •  📊 Łącznie: $totalTime")
+            .setSubText("Smart Interval Timer")
             .setContentIntent(openPendingIntent)
+            .setOngoing(true)
+            .setPriority(NotificationCompat. PRIORITY_HIGH)
+            .setVisibility(NotificationCompat. VISIBILITY_PUBLIC)
+            .setCategory(NotificationCompat. CATEGORY_WORKOUT)
+            .setShowWhen(false)
+            .setOnlyAlertOnce(true)
+            .setAutoCancel(false)
+            .setColorized(true)
+            .setColor(0xFF00BCD4.toInt())
             .addAction(pauseResumeIcon, pauseResumeText, pauseResumePendingIntent)
-            .addAction(android.R.drawable. ic_delete, "Stop", stopPendingIntent)
-            .setStyle(NotificationCompat.BigTextStyle()
-                .bigText("$phase\nPozostało: $remainingTime\nCałkowity czas: $totalTime"))
-            .setPriority(NotificationCompat. PRIORITY_LOW)
-            .setVisibility(NotificationCompat. VISIBILITY_PUBLIC) // Widoczne na ekranie blokady
+            . addAction(android.R.drawable.ic_delete, "Stop", stopPendingIntent)
+
+            .setStyle(
+                MediaNotificationCompat.MediaStyle()
+                    .setShowActionsInCompactView(0, 1)  // Pokaż OBA przyciski w zwiniętym widoku
+            )
             .build()
     }
 }

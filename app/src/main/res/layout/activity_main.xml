@@ -32,17 +32,19 @@
                 android:textColor="?attr/colorOnSurface"
                 android:fontFamily="sans-serif-medium"
                 android:padding="32dp" />
-
-            <TextView
-                android:id="@+id/tvTotalTime"
-                android:layout_width="41dp"
-                android:layout_height="19dp"
-                android:layout_marginTop="4dp"
-                android:text="Łącznie: 00:00"
-                android:textColor="?attr/colorOnSurfaceVariant"
-                android:textSize="14sp"
-                android:visibility="gone" />
         </com.google.android.material.card.MaterialCardView>
+
+        <TextView
+            android:id="@+id/tvTotalTime"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Łącznie: 00:00"
+            android:textSize="16sp"
+            android:textColor="?attr/colorPrimary"
+            android:fontFamily="sans-serif-medium"
+            android:layout_marginTop="8dp"
+            android:visibility="gone"
+            android:alpha="0.8" />
 
         <!-- Phase Info -->
         <TextView
