@@ -25,6 +25,8 @@ import android.util.Log
 import androidx.annotation.RequiresPermission
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
+import kotlin.div
+
 class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapReadyCallback {
 
     private lateinit var tvPhaseInfo: TextView
@@ -82,6 +84,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
     companion object {
         private const val LOCATION_REQUEST_CODE = 222
         private const val MAPVIEW_BUNDLE_KEY = "MapViewBundleKey"
+        private const val NOTIFICATION_PERMISSION_CODE = 333
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -91,7 +94,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         lifecycleScope.launch {
             try {
                 Log.d("MIGRATE", "Starting prefs->Room migration")
-                com.example.smartintervaltimer.data.MigrationHelper.importPrefsToRoomIfNeeded(applicationContext)
+                com.example.smartintervaltimer.data.MigrationHelper.importPrefsToRoomIfNeeded(
+                    applicationContext
+                )
                 Log.d("MIGRATE", "Migration finished")
             } catch (e: Exception) {
                 Log.e("MIGRATE", "Migration failed", e)
@@ -101,7 +106,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         tvLiveDistance = findViewById(R.id.tvLiveDistance)
         tvPhaseInfo = findViewById(R.id.tvPhaseInfo)
         tvTimer = findViewById(R.id.tvTimer)
-        tvTotalTime = findViewById(R. id.tvTotalTime)
+        tvTotalTime = findViewById(R.id.tvTotalTime)
         layout = findViewById(R.id.mainLayout)
         switchOutdoor = findViewById(R.id.switchOutdoor)
         mapView = findViewById(R.id.mapView)
@@ -121,15 +126,37 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         }
         registerReceiver(timerBroadcastReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ActivityCompat.checkSelfPermission(
+                    this,
+                    android.Manifest.permission.POST_NOTIFICATIONS
+                )
+                != PackageManager.PERMISSION_GRANTED
+            ) {
+                ActivityCompat.requestPermissions(
+                    this,
+                    arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),
+                    NOTIFICATION_PERMISSION_CODE
+                )
+            }
+        }
+
         btnSettings.setOnClickListener {
             val intent = Intent(this, SettingsActivity::class.java)
-            Log.d(TAG, "Starting SettingsActivity intent.component=${intent.component} ; class=${SettingsActivity::class.java}")
+            Log.d(
+                TAG,
+                "Starting SettingsActivity intent.component=${intent.component} ; class=${SettingsActivity::class.java}"
+            )
 
             try {
                 startActivityForResult(intent, SETTINGS_REQUEST_CODE)
             } catch (e: ActivityNotFoundException) {
                 Log.e(TAG, "Failed to start SettingsActivity", e)
-                Toast.makeText(this, "Nie można uruchomić ustawień (brak aktywności).", Toast.LENGTH_LONG).show()
+                Toast.makeText(
+                    this,
+                    "Nie można uruchomić ustawień (brak aktywności).",
+                    Toast.LENGTH_LONG
+                ).show()
             }
         }
 
@@ -137,7 +164,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
             try {
                 startActivity(Intent(this, HistoryActivity::class.java))
             } catch (e: Exception) {
-                Toast.makeText(this, "Nie można otworzyć historii: ${e.message}", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    this,
+                    "Nie można otworzyć historii: ${e.message}",
+                    Toast.LENGTH_SHORT
+                ).show()
             }
         }
 
@@ -214,7 +245,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         }
 
         // fallback: pojedynczy work_time (wsteczna kompatybilność)
-        val single = getSharedPreferences("trainer_prefs", Context.MODE_PRIVATE).getInt("work_time", 30)
+        val single =
+            getSharedPreferences("trainer_prefs", Context.MODE_PRIVATE).getInt("work_time", 30)
         workIntervals = mutableListOf(single)
         workNames = mutableListOf("Work")
     }
@@ -250,10 +282,12 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
 
         if (wasIdle) {
             remainingTime = workIntervals.getOrNull(0)?.times(1000L) ?: 30 * 1000L
-            tvTimer.text = formatTime(remainingTime/1000)
-            tvPhaseInfo.text = "${workNames.getOrNull(currentWorkIndex) ?: "Work"} — Runda $currentRound z $rounds"
+            tvTimer.text = formatTime(remainingTime / 1000)
+            tvPhaseInfo.text =
+                "${workNames.getOrNull(currentWorkIndex) ?: "Work"} — Runda $currentRound z $rounds"
         } else {
-            tvPhaseInfo.text = "${workNames.getOrNull(currentWorkIndex) ?: "Work"} — Runda $currentRound z $rounds"
+            tvPhaseInfo.text =
+                "${workNames.getOrNull(currentWorkIndex) ?: "Work"} — Runda $currentRound z $rounds"
         }
 
         mapView.onResume()
@@ -270,10 +304,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
                     // jeśli idle, ustaw timer na pierwszy interwał
                     currentWorkIndex = 0
                     remainingTime = (workIntervals.getOrNull(0) ?: 30) * 1000L
-                    tvTimer.text =formatTime(remainingTime/1000)
+                    tvTimer.text = formatTime(remainingTime / 1000)
                 }
                 // zaktualizuj informację phase (nazwa sekcji + rundy)
-                tvPhaseInfo.text = "${workNames.getOrNull(currentWorkIndex) ?: "Work"} — Runda $currentRound z $rounds"
+                tvPhaseInfo.text =
+                    "${workNames.getOrNull(currentWorkIndex) ?: "Work"} — Runda $currentRound z $rounds"
             }
             return
         }
@@ -295,14 +330,17 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         super.onStart()
         mapView.onStart()
     }
+
     override fun onStop() {
         super.onStop()
         mapView.onStop()
     }
+
     override fun onPause() {
         mapView.onPause()
         super.onPause()
     }
+
     override fun onDestroy() {
         unregisterReceiver(timerBroadcastReceiver)
         stopTimerService()
@@ -312,10 +350,12 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         stopOutdoorTracking()
         super.onDestroy()
     }
+
     override fun onLowMemory() {
         super.onLowMemory()
         mapView.onLowMemory()
     }
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         val mapViewBundle = outState.getBundle(MAPVIEW_BUNDLE_KEY) ?: Bundle()
@@ -339,12 +379,12 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         isWorkPhase = true
         currentWorkIndex = 0
         remainingTime = (workIntervals.getOrNull(0) ?: 30) * 1000L
-        tvTimer.text = formatTime(remainingTime/1000)
+        tvTimer.text = formatTime(remainingTime / 1000)
         tvPhaseInfo.text = "${workNames.getOrNull(0) ?: "Work"} — Runda $currentRound z $rounds"
         isPaused = false
         isRunning = false
 
-        tvTotalTime.visibility = View. GONE
+        tvTotalTime.visibility = View.GONE
         tvTotalTime.text = "Łącznie: 00:00"
         updateUIButtons()
 
@@ -469,7 +509,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
                 request, locCallback!!, Looper.getMainLooper()
             )
         } else {
-            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.ACCESS_FINE_LOCATION), LOCATION_REQUEST_CODE)
+            ActivityCompat.requestPermissions(
+                this,
+                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION),
+                LOCATION_REQUEST_CODE
+            )
         }
     }
 
@@ -480,13 +524,12 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
     }
 
 
-
     // Rysowanie trasy na mapie
     private fun updateRouteOnMap() {
         googleMap ?: return
         if (routePoints.isEmpty()) return  // ← DODAJ TO
 
-        googleMap!! .clear()
+        googleMap!!.clear()
 
         if (routePoints.size == 1) {
             // Tylko jeden punkt - pokaż marker Start
@@ -511,7 +554,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
 
             // Ustaw kamerę na bieżącą pozycję
             googleMap!!.moveCamera(
-                CameraUpdateFactory.newLatLngZoom(routePoints.last(), 17f))
+                CameraUpdateFactory.newLatLngZoom(routePoints.last(), 17f)
+            )
         }
     }
 
@@ -547,7 +591,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
             remainingTime = (workIntervals.getOrNull(currentWorkIndex) ?: 30) * 1000L
         }
 
-        tvPhaseInfo.text = "${workNames.getOrNull(currentWorkIndex) ?: "Work"} — Runda $currentRound z $rounds"
+        tvPhaseInfo.text =
+            "${workNames.getOrNull(currentWorkIndex) ?: "Work"} — Runda $currentRound z $rounds"
         speak("Start pracy, ${workNames.getOrNull(currentWorkIndex) ?: "Praca"}")
 
         updateUIButtons()
@@ -563,12 +608,13 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
                 tvTotalTime.visibility = View.VISIBLE
                 updateNotification()
             }
+
             override fun onFinish() {
                 isRunning = false
                 vibrate()
                 // jeśli są kolejne sekcje pracy w tej rundzie -> idź do następnej sekcji pracy
                 if (currentWorkIndex < workIntervals.size - 1) {
-                    if (restAfterEachInterval && restTime > 0){
+                    if (restAfterEachInterval && restTime > 0) {
                         speak("Czas odpoczynku")
                         startRest()
                     } else {
@@ -612,11 +658,12 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
                 tvTotalTime.visibility = View.VISIBLE
                 updateNotification()
             }
+
             override fun onFinish() {
                 isRunning = false
                 vibrate()
 
-                if (restAfterEachInterval && currentWorkIndex < workIntervals.size -1) {
+                if (restAfterEachInterval && currentWorkIndex < workIntervals.size - 1) {
                     currentWorkIndex++
                     startWork()
                 } else {
@@ -634,7 +681,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
 
             // --- przygotuj metadane podsumowania ---
             val endTime = System.currentTimeMillis()
-            val durationSec = ((endTime - trainingStartTime - pausedAccumulated) / 1000L).coerceAtLeast(0L)
+            val durationSec =
+                ((endTime - trainingStartTime - pausedAccumulated) / 1000L).coerceAtLeast(0L)
             val distanceMeters = totalDistanceMeters
             val routeJson = org.json.JSONArray().apply {
                 for (p in routePoints) {
@@ -698,7 +746,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         speak("Trening zakończony")
         updateUIButtons()
         stopTimerService()
-        tvTotalTime.visibility = View. GONE
+        tvTotalTime.visibility = View.GONE
         if (isOutdoorMode) stopOutdoorTracking()
     }
 
@@ -718,7 +766,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
     // --- KOMENDY GŁOSOWE, TTS, ETC ---
     private fun startVoiceRecognition() {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(
+                RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
+            )
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
             putExtra(RecognizerIntent.EXTRA_PROMPT, "Powiedz: start, pauza lub stop")
         }
@@ -738,25 +789,43 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
     }
 
     // --- Obsługa uprawnień lokalizacji ---
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == LOCATION_REQUEST_CODE) {
+
+        if (requestCode == NOTIFICATION_PERMISSION_CODE) {
             if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                // Zgoda udzielona - uruchom tracking
+                Toast.makeText(this, "Powiadomienia włączone ✅", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(
+                    this,
+                    "Powiadomienia wyłączone - nie zobaczysz timera na ekranie blokady",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+        if (requestCode == LOCATION_REQUEST_CODE) {
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED)
                 if (isOutdoorMode) {
                     startOutdoorTracking()
                 }
-                // Jeśli czekaliśmy na zgodę przed startem treningu
-                if (! isRunning && !isPaused && isOutdoorMode) {
-                    startTraining()
-                }
-            } else {
-                // Zgoda odrzucona
-                Toast.makeText(this, "Bez zgody na lokalizację tryb Outdoor nie będzie działać.", Toast.LENGTH_LONG).show()
-                // Automatycznie wyłącz tryb Outdoor
-                switchOutdoor. isChecked = false
-                isOutdoorMode = false
+            // Jeśli czekaliśmy na zgodę przed startem treningu
+            if (!isRunning && !isPaused && isOutdoorMode) {
+                startTraining()
             }
+        } else {
+            // Zgoda odrzucona
+            Toast.makeText(
+                this,
+                "Bez zgody na lokalizację tryb Outdoor nie będzie działać.",
+                Toast.LENGTH_LONG
+            ).show()
+            // Automatycznie wyłącz tryb Outdoor
+            switchOutdoor.isChecked = false
+            isOutdoorMode = false
         }
     }
     private fun computeTotalDistanceMeters(points: List<com.google.android.gms.maps.model.LatLng>): Double {
@@ -775,9 +844,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         }
         return total
     }
+
     private fun startTimerService() {
         timerServiceIntent = Intent(this, TimerService::class.java)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES. O) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             startForegroundService(timerServiceIntent)
         } else {
             startService(timerServiceIntent)
@@ -792,10 +862,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
     }
 
     private fun updateNotification() {
-        if (! isRunning && !isPaused) return
+        if (!isRunning && !isPaused) return
 
         val phase = if (isWorkPhase) {
-            "${workNames. getOrNull(currentWorkIndex) ?: "Work"} — Runda $currentRound/$rounds"
+            "${workNames.getOrNull(currentWorkIndex) ?: "Work"} — Runda $currentRound/$rounds"
         } else {
             "Odpoczynek — Runda $currentRound/$rounds"
         }
@@ -807,10 +877,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
             putExtra(TimerService.EXTRA_PHASE, phase)
             putExtra(TimerService.EXTRA_REMAINING_TIME, remainingTimeStr)
             putExtra(TimerService.EXTRA_TOTAL_TIME, totalTimeStr)
-            putExtra(TimerService. EXTRA_IS_PAUSED, isPaused)
+            putExtra(TimerService.EXTRA_IS_PAUSED, isPaused)
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES. O) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             startForegroundService(intent)
         } else {
             startService(intent)
