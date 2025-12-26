@@ -29,6 +29,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
 
     private lateinit var tvPhaseInfo: TextView
     private lateinit var tvTimer: TextView
+    private lateinit var tvTotalTime: TextView
     private lateinit var layout: LinearLayout
     private lateinit var tts: TextToSpeech
     private var timer: CountDownTimer? = null
@@ -67,6 +68,17 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
     private var locCallback: LocationCallback? = null
     private val TAG = "MainActivity"
 
+    private var timerServiceIntent: Intent? = null
+    private val timerBroadcastReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                "TIMER_ACTION_PAUSE" -> pauseTimer()
+                "TIMER_ACTION_RESUME" -> if (isPaused) startTraining()
+                "TIMER_ACTION_STOP" -> stopTimer()
+            }
+        }
+    }
+
     companion object {
         private const val LOCATION_REQUEST_CODE = 222
         private const val MAPVIEW_BUNDLE_KEY = "MapViewBundleKey"
@@ -89,6 +101,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         tvLiveDistance = findViewById(R.id.tvLiveDistance)
         tvPhaseInfo = findViewById(R.id.tvPhaseInfo)
         tvTimer = findViewById(R.id.tvTimer)
+        tvTotalTime = findViewById(R. id.tvTotalTime)
         layout = findViewById(R.id.mainLayout)
         switchOutdoor = findViewById(R.id.switchOutdoor)
         mapView = findViewById(R.id.mapView)
@@ -100,6 +113,13 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         val btnVoice = findViewById<Button>(R.id.btnVoice)
         val btnHistory = findViewById<Button>(R.id.btnHistory)
         val btnSettings = findViewById<Button>(R.id.btnSettings)
+
+        val filter = android.content.IntentFilter().apply {
+            addAction("TIMER_ACTION_PAUSE")
+            addAction("TIMER_ACTION_RESUME")
+            addAction("TIMER_ACTION_STOP")
+        }
+        registerReceiver(timerBroadcastReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
 
         btnSettings.setOnClickListener {
             val intent = Intent(this, SettingsActivity::class.java)
@@ -284,6 +304,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         super.onPause()
     }
     override fun onDestroy() {
+        unregisterReceiver(timerBroadcastReceiver)
+        stopTimerService()
         mapView.onDestroy()
         tts.stop()
         tts.shutdown()
@@ -322,6 +344,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         isPaused = false
         isRunning = false
 
+        tvTotalTime.visibility = View. GONE
+        tvTotalTime.text = "Łącznie: 00:00"
         updateUIButtons()
 
         if (isOutdoorMode) {
@@ -361,6 +385,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         totalDistanceMeters = 0.0
         previousLocation = null
         tvLiveDistance.text = formatDistance(totalDistanceMeters)
+        tvTotalTime.visibility = View.VISIBLE
+        startTimerService()
 
         if (isOutdoorMode) {
             // Prośba o lokalizację!
@@ -531,6 +557,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
             override fun onTick(millisUntilFinished: Long) {
                 remainingTime = millisUntilFinished
                 tvTimer.text = formatTime(remainingTime / 1000)
+
+                val totalTime = calculateTotalTime()
+                tvTotalTime.text = "Łącznie: $totalTime"
+                tvTotalTime.visibility = View.VISIBLE
+                updateNotification()
             }
             override fun onFinish() {
                 isRunning = false
@@ -575,6 +606,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
             override fun onTick(millisUntilFinished: Long) {
                 remainingTime = millisUntilFinished
                 tvTimer.text = formatTime(remainingTime / 1000)
+
+                val totalTime = calculateTotalTime()
+                tvTotalTime.text = "Łącznie: $totalTime"
+                tvTotalTime.visibility = View.VISIBLE
+                updateNotification()
             }
             override fun onFinish() {
                 isRunning = false
@@ -622,7 +658,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
             timer?.cancel()
             isRunning = false
             isPaused = false
-            
+
+            stopTimerService()
             resetTrainingView()
 
             speak("Koniec treningu!")
@@ -649,6 +686,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         isRunning = false
         speak("Pauza")
         updateUIButtons()
+        updateNotification()
         if (isOutdoorMode) stopOutdoorTracking()
     }
 
@@ -659,6 +697,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         resetTrainingView()
         speak("Trening zakończony")
         updateUIButtons()
+        stopTimerService()
+        tvTotalTime.visibility = View. GONE
         if (isOutdoorMode) stopOutdoorTracking()
     }
 
@@ -734,6 +774,57 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
             total += locA.distanceTo(locB)
         }
         return total
+    }
+    private fun startTimerService() {
+        timerServiceIntent = Intent(this, TimerService::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES. O) {
+            startForegroundService(timerServiceIntent)
+        } else {
+            startService(timerServiceIntent)
+        }
+    }
+
+    private fun stopTimerService() {
+        timerServiceIntent?.let {
+            stopService(it)
+            timerServiceIntent = null
+        }
+    }
+
+    private fun updateNotification() {
+        if (! isRunning && !isPaused) return
+
+        val phase = if (isWorkPhase) {
+            "${workNames. getOrNull(currentWorkIndex) ?: "Work"} — Runda $currentRound/$rounds"
+        } else {
+            "Odpoczynek — Runda $currentRound/$rounds"
+        }
+
+        val remainingTimeStr = formatTime(remainingTime / 1000)
+        val totalTimeStr = calculateTotalTime()
+
+        val intent = Intent(this, TimerService::class.java).apply {
+            putExtra(TimerService.EXTRA_PHASE, phase)
+            putExtra(TimerService.EXTRA_REMAINING_TIME, remainingTimeStr)
+            putExtra(TimerService.EXTRA_TOTAL_TIME, totalTimeStr)
+            putExtra(TimerService. EXTRA_IS_PAUSED, isPaused)
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES. O) {
+            startForegroundService(intent)
+        } else {
+            startService(intent)
+        }
+    }
+
+    private fun calculateTotalTime(): String {
+        if (trainingStartTime == 0L) return "00:00"
+        val elapsed = if (isPaused) {
+            trainingStartTime + pausedAccumulated - pauseStartTime
+        } else {
+            System.currentTimeMillis() - trainingStartTime - pausedAccumulated
+        }
+        return formatTime(elapsed / 1000)
     }
 }
 
