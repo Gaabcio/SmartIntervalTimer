@@ -27,9 +27,18 @@ import androidx.annotation.RequiresPermission
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import kotlin.div
+import android.speech.SpeechRecognizer
+import android.speech.RecognitionListener
+import android.os.Handler
+import android.os.Looper
 
 class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapReadyCallback {
 
+
+    private var speechRecognizer: SpeechRecognizer? = null
+    private var isListening = false
+    private var continuousListening = false
+    private lateinit var tvVoiceStatus:  TextView
     private lateinit var tvPhaseInfo: TextView
     private lateinit var tvTimer: TextView
     private lateinit var tvTotalTime: TextView
@@ -86,12 +95,14 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         private const val LOCATION_REQUEST_CODE = 222
         private const val MAPVIEW_BUNDLE_KEY = "MapViewBundleKey"
         private const val NOTIFICATION_PERMISSION_CODE = 333
+        private const val AUDIO_PERMISSION_CODE = 444
     }
 
     @SuppressLint("UnspecifiedRegisterReceiverFlag")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        setupContinuousVoiceRecognition()
 
         lifecycleScope.launch {
             try {
@@ -113,6 +124,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         switchOutdoor = findViewById(R.id.switchOutdoor)
         mapView = findViewById(R.id.mapView)
         mapCard = findViewById(R.id.mapCard)
+        tvVoiceStatus = findViewById(R.id.tvVoiceStatus)
 
         val btnStart = findViewById<Button>(R.id.btnStart)
         val btnPause = findViewById<Button>(R.id.btnPause)
@@ -231,7 +243,22 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
             }
         }
         btnStop.setOnClickListener { stopTimer() }
-        btnVoice.setOnClickListener { startVoiceRecognition() }
+
+        btnVoice.setOnClickListener {
+            if (continuousListening) {
+                // Wyłącz ciągłe nasłuchiwanie
+                stopContinuousListening()
+                Toast.makeText(this, "Nasłuchiwanie wyłączone", Toast.LENGTH_SHORT).show()
+            } else {
+                // Włącz ciągłe nasłuchiwanie
+                continuousListening = true
+                startContinuousListening()
+                btnVoice.text = "Wyłącz nasłuchiwanie głosowe"
+                tvVoiceStatus.visibility = View. VISIBLE
+                tvVoiceStatus.text = "🎤 Uruchamianie..."
+                Toast.makeText(this, "Nasłuchiwanie włączone.  Powiedz:  START, PAUZA, STOP", Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     private fun loadPrefsIntervals() {
@@ -365,7 +392,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
     override fun onDestroy() {
         unregisterReceiver(timerBroadcastReceiver)
         stopTimerService()
-        mapView.onDestroy()
+        stopContinuousListening()
+        speechRecognizer?.destroy()
+        mapView. onDestroy()
         tts.stop()
         tts.shutdown()
         stopOutdoorTracking()
@@ -809,6 +838,154 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         }
     }
 
+    private fun setupContinuousVoiceRecognition() {
+        if (! SpeechRecognizer.isRecognitionAvailable(this)) {
+            Toast.makeText(this, "Rozpoznawanie mowy niedostępne", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        speechRecognizer = SpeechRecognizer. createSpeechRecognizer(this)
+
+        speechRecognizer?. setRecognitionListener(object :  RecognitionListener {
+            override fun onReadyForSpeech(params: Bundle?) {
+                isListening = true
+                runOnUiThread {
+                    tvVoiceStatus.visibility = View.VISIBLE
+                    tvVoiceStatus.text = "🎤 Nasłuchiwanie..."
+                }
+            }
+
+            override fun onBeginningOfSpeech() {
+                runOnUiThread {
+                    tvVoiceStatus. text = "🎤 Rozpoznaję..."
+                }
+            }
+
+            override fun onRmsChanged(rmsdB: Float) {}
+
+            override fun onBufferReceived(buffer: ByteArray?) {}
+
+            override fun onEndOfSpeech() {
+                isListening = false
+                runOnUiThread {
+                    tvVoiceStatus.text = "⏳ Przetwarzanie..."
+                }
+            }
+
+            override fun onError(error: Int) {
+                isListening = false
+                runOnUiThread {
+                    if (continuousListening) {
+                        tvVoiceStatus.text = "🎤 Nasłuchiwanie..."
+                    }
+                }
+
+                // Automatyczne restartowanie nasłuchiwania
+                if (continuousListening) {
+                    Handler(Looper.getMainLooper()).postDelayed({
+                        if (continuousListening) {
+                            startContinuousListening()
+                        }
+                    }, 1000)
+                }
+            }
+
+            override fun onResults(results:  Bundle?) {
+                val matches = results?.getStringArrayList(SpeechRecognizer. RESULTS_RECOGNITION)
+                matches?.firstOrNull()?.let { command ->
+                    runOnUiThread {
+                        tvVoiceStatus.text = "✅ \"$command\""
+                    }
+                    processVoiceCommand(command)
+                }
+
+                // Automatyczne restartowanie nasłuchiwania
+                if (continuousListening) {
+                    Handler(Looper. getMainLooper()).postDelayed({
+                        if (continuousListening) {
+                            startContinuousListening()
+                        }
+                    }, 500)
+                }
+            }
+
+            override fun onPartialResults(partialResults: Bundle?) {
+                val matches = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                matches?.firstOrNull()?.let { partial ->
+                    runOnUiThread {
+                        tvVoiceStatus.text = "🎤 \"$partial.. .\""
+                    }
+                }
+            }
+
+            override fun onEvent(eventType: Int, params: Bundle?) {}
+        })
+    }
+
+    private fun startContinuousListening() {
+        if (ActivityCompat.checkSelfPermission(this, Manifest.permission. RECORD_AUDIO)
+            != PackageManager. PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(
+                this,
+                arrayOf(Manifest. permission.RECORD_AUDIO),
+                AUDIO_PERMISSION_CODE
+            )
+            return
+        }
+
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent. EXTRA_LANGUAGE, "pl-PL")
+            putExtra(RecognizerIntent. EXTRA_MAX_RESULTS, 1)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+        }
+
+        speechRecognizer?. startListening(intent)
+    }
+
+    private fun stopContinuousListening() {
+        continuousListening = false
+        speechRecognizer?.stopListening()
+        speechRecognizer?.cancel()
+        isListening = false
+
+        findViewById<Button>(R.id.btnVoice)?.text = "Włącz nasłuchiwanie głosowe"
+        tvVoiceStatus.visibility = View.GONE
+    }
+
+    private fun processVoiceCommand(command: String) {
+        val cmd = command.lowercase(Locale.getDefault())
+
+        when {
+            cmd.contains("start") || cmd.contains("sztart") -> {
+                speak("Start")
+                startTraining()
+            }
+            cmd.contains("pauza") || cmd.contains("pauze") || cmd.contains("stop") -> {
+                if (isRunning) {
+                    speak("Pauza")
+                    pauseTimer()
+                } else if (isPaused) {
+                    speak("Stop")
+                    stopTimer()
+                }
+            }
+            cmd. contains("wznów") || cmd.contains("kontynuuj") -> {
+                if (isPaused) {
+                    speak("Wznawiam")
+                    startTraining()
+                }
+            }
+            cmd.contains("zakończ") || cmd.contains("koniec") -> {
+                speak("Kończę trening")
+                stopTimer()
+            }
+            else -> {
+                // Nie ogłaszamy błędu - nasłuchiwanie działa ciągle
+            }
+        }
+    }
+
     // --- Obsługa uprawnień lokalizacji ---
     override fun onRequestPermissionsResult(
         requestCode: Int,
@@ -828,6 +1005,16 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
                 ).show()
             }
         }
+        if (requestCode == AUDIO_PERMISSION_CODE) {
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager. PERMISSION_GRANTED) {
+                continuousListening = true
+                startContinuousListening()
+                Toast.makeText(this, "Nasłuchiwanie głosowe włączone ✅", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(this, "Bez uprawnień do mikrofonu komenda głosowa nie zadziała", Toast.LENGTH_LONG).show()
+            }
+        }
+
         if (requestCode == LOCATION_REQUEST_CODE) {
             if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED)
                 if (isOutdoorMode) {

@@ -171,13 +171,35 @@
             app:icon="@android:drawable/ic_menu_info_details"
             app:iconGravity="textStart" />
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnVoice"
-            style="@style/Widget.Material3.Button.TextButton.Icon"
-            android:text="🎙️ Komenda głosowa"
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp" />
+            android:orientation="vertical"
+            android:layout_marginTop="16dp"
+            android:gravity="center">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnVoice"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:text="Włącz nasłuchiwanie głosowe"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:icon="@android:drawable/ic_btn_speak_now"
+                app:iconGravity="textStart"
+                app:cornerRadius="12dp" />
+
+            <TextView
+                android:id="@+id/tvVoiceStatus"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="🎤 Nasłuchiwanie..."
+                android:textSize="14sp"
+                android:textColor="?attr/colorPrimary"
+                android:fontFamily="sans-serif-medium"
+                android:layout_marginTop="8dp"
+                android:visibility="gone"
+                android:alpha="0.9" />
+        </LinearLayout>
 
     </LinearLayout>
 </ScrollView>
