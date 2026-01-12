@@ -120,6 +120,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         val btnVoice = findViewById<Button>(R.id.btnVoice)
         val btnHistory = findViewById<Button>(R.id.btnHistory)
         val btnSettings = findViewById<Button>(R.id.btnSettings)
+        val btnAbout = findViewById<Button>(R.id.btnAbout)
 
         val filter = android.content.IntentFilter().apply {
             addAction("TIMER_ACTION_PAUSE")
@@ -175,6 +176,18 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
                 Toast.makeText(
                     this,
                     "Nie można otworzyć historii: ${e.message}",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+
+        btnAbout.setOnClickListener {
+            try {
+                startActivity(Intent(this, AboutActivity::class.java))
+            } catch (e: Exception) {
+                Toast.makeText(
+                    this,
+                    "Nie można otworzyć informacji o aplikacji: ${e.message}",
                     Toast.LENGTH_SHORT
                 ).show()
             }

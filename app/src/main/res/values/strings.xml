@@ -1,3 +1,16 @@
 <resources>
     <string name="app_name">SmartIntervalTimer</string>
+
+    <!-- About Activity -->
+    <string name="about_app_icon">App icon</string>
+    <string name="about_app_title">Smart Interval Timer</string>
+    <string name="about_version_label">Wersja</string>
+    <string name="about_version_number">1.0</string>
+    <string name="about_description_label">Opis</string>
+    <string name="about_description_text">Smart Interval Timer to zaawansowana aplikacja do treningów interwałowych, oferująca:\n\n• Konfigurowalne interwały pracy i odpoczynku\n• Śledzenie GPS dla treningów outdoor\n• Historię treningów\n• Komendy głosowe\n• Powiadomienia z kontrolami</string>
+    <string name="about_authors_label">Autorzy</string>
+    <string name="about_author_1">Gabriel Łasicki</string>
+    <string name="about_author_2">Kacper Ligęza</string>
+    <string name="about_back_button">Powrót</string>
+    <string name="about_button">O aplikacji</string>
 </resources>
