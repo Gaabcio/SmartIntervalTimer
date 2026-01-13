@@ -1,22 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
-    package="com.example.smartintervaltimer">
+    package="com.smart.smartintervaltimer">
 
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <uses-permission
-        android:name="android.permission.ACCESS_BACKGROUND_LOCATION"
-        tools:ignore="BackgroundLocationPolicy" />
+<!--    <uses-permission-->
+<!--        android:name="android.permission.ACCESS_BACKGROUND_LOCATION"-->
+<!--        tools:ignore="BackgroundLocationPolicy" />-->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"
-        tools:ignore="ProtectedPermissions" />
+<!--    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"-->
+<!--        tools:ignore="ProtectedPermissions" />-->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+<!--    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />-->
 
     <application
         android:allowBackup="true"
@@ -34,37 +33,37 @@
             android:value="Trening interwałowy z timerem" />
 
         <service
-            android:name=".TimerService"
+            android:name="com.smart.smartintervaltimer.TimerService"
             android:enabled="true"
             android:exported="false"
             android:foregroundServiceType="dataSync">
             <property
-                android:name="android. app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="timer" />
         </service>
         <activity
-            android:name=".HistoryActivity"
+            android:name="com.smart.smartintervaltimer.HistoryActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
 
         <activity
-            android:name=".AboutActivity"
+            android:name="com.smart.smartintervaltimer.AboutActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
 
         <activity
-            android:name=".SummaryActivity"
+            android:name="com.smart.smartintervaltimer.SummaryActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
 
         <activity
-            android:name=".SettingsActivity"
+            android:name="com.smart.smartintervaltimer.SettingsActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize"
             android:screenOrientation="portrait" />
 
         <activity
-            android:name=".MainActivity"
+            android:name="com.smart.smartintervaltimer.MainActivity"
             android:exported="true"
             android:screenOrientation="portrait">
             <intent-filter>

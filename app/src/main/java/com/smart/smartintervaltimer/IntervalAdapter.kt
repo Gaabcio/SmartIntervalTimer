@@ -1,4 +1,4 @@
-package com.example.smartintervaltimer
+package com.smart.smartintervaltimer
 
 import android.text.Editable
 import android.text.TextWatcher

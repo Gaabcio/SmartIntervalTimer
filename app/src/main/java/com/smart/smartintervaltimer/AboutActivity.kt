@@ -1,4 +1,4 @@
-package com.example.smartintervaltimer
+package com.smart.smartintervaltimer
 
 import android.os.Bundle
 import android.widget.Button

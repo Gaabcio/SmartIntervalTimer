@@ -1,7 +1,5 @@
-package com.example.smartintervaltimer
+package com.smart.smartintervaltimer
 
-import android.content.Context
-import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.widget.Button
@@ -125,11 +123,11 @@ class SummaryActivity : AppCompatActivity(), OnMapReadyCallback {
         // użyj lifecycleScope do uruchomienia pracy IO
         lifecycleScope.launchWhenStarted {
             try {
-                val repo = com.example.smartintervaltimer.data.TrainingRepository.getInstance(applicationContext)
+                val repo = com.smart.smartintervaltimer.data.TrainingRepository.getInstance(applicationContext)
                 val existingList = withContext(kotlinx.coroutines.Dispatchers.IO) { repo.getAllOnce() }
 
                 // zbuduj porównywalny obiekt (bez timestampu)
-                val newRecordComparable = com.example.smartintervaltimer.data.TrainingRecord(
+                val newRecordComparable = com.smart.smartintervaltimer.data.TrainingRecord(
                     timestamp = 0L,
                     durationSec = durationSec,
                     distanceM = if (mode.equals("Outdoor", ignoreCase = true)) distanceM else 0.0,
@@ -176,7 +174,7 @@ class SummaryActivity : AppCompatActivity(), OnMapReadyCallback {
                 }
 
                 // wstaw nowy rekord do DB
-                val toInsert = com.example.smartintervaltimer.data.TrainingRecord(
+                val toInsert = com.smart.smartintervaltimer.data.TrainingRecord(
                     timestamp = System.currentTimeMillis(),
                     durationSec = durationSec,
                     distanceM = if (mode.equals("Outdoor", ignoreCase = true)) distanceM else 0.0,

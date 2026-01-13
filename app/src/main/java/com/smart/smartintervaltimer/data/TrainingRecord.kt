@@ -1,4 +1,4 @@
-package com.example.smartintervaltimer.data
+package com.smart.smartintervaltimer.data
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey

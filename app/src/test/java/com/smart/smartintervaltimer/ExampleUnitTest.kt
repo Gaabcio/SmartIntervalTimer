@@ -1,4 +1,4 @@
-package com.example.smartintervaltimer
+package com.smart.smartintervaltimer
 
 import org.junit.Test
 

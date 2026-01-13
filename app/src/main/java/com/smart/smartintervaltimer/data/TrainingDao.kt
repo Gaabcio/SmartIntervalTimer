@@ -1,4 +1,4 @@
-package com.example.smartintervaltimer.data
+package com.smart.smartintervaltimer.data
 
 import androidx.lifecycle.LiveData
 import androidx.room.*

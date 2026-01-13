@@ -1,4 +1,4 @@
-package com.example.smartintervaltimer.data
+package com.smart.smartintervaltimer.data
 
 import android.content.Context
 import kotlinx.coroutines.Dispatchers

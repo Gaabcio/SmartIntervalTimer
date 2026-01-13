@@ -1,4 +1,4 @@
-package com.example.smartintervaltimer
+package com.smart.smartintervaltimer
 
 import android.annotation.SuppressLint
 import android.content.Intent
@@ -9,7 +9,6 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.Observer
 import androidx.lifecycle.lifecycleScope
@@ -18,8 +17,8 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.chip.Chip
-import com.example.smartintervaltimer.data.TrainingRecord
-import com.example.smartintervaltimer.data.TrainingRepository
+import com.smart.smartintervaltimer.data.TrainingRecord
+import com.smart.smartintervaltimer.data.TrainingRepository
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.*

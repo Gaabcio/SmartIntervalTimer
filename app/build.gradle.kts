@@ -6,15 +6,15 @@ plugins {
 }
 
 android {
-    namespace = "com.example.smartintervaltimer"
+    namespace = "com.smart.smartintervaltimer"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.example.smartintervaltimer"
+        applicationId = "com.smart.smartintervaltimer"
         minSdk = 31
         targetSdk = 36
         versionCode = 1
-        versionName = "1.0"
+        versionName = "1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

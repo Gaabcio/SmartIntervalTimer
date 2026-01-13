@@ -1,4 +1,4 @@
-package com.example.smartintervaltimer
+package com.smart.smartintervaltimer
 
 import android.annotation.SuppressLint
 import android.app.Notification
@@ -18,9 +18,9 @@ class TimerService : Service() {
         const val CHANNEL_ID = "timer_channel"
         const val NOTIFICATION_ID = 1
 
-        const val ACTION_PAUSE = "com.example.smartintervaltimer. PAUSE"
-        const val ACTION_RESUME = "com.example. smartintervaltimer.RESUME"
-        const val ACTION_STOP = "com.example.smartintervaltimer.STOP"
+        const val ACTION_PAUSE = "com.timer.smartintervaltimer.PAUSE"
+        const val ACTION_RESUME = "com.timer.smartintervaltimer.RESUME"
+        const val ACTION_STOP = "com.timer.smartintervaltimer.STOP"
 
         const val EXTRA_PHASE = "phase"
         const val EXTRA_REMAINING_TIME = "remaining_time"

@@ -1,4 +1,4 @@
-package com.example.smartintervaltimer.ui.theme
+package com.smart.smartintervaltimer.ui.theme
 
 import androidx. compose.material3.Typography
 import androidx.compose.ui.text. TextStyle

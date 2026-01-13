@@ -1,11 +1,10 @@
-package com.example.smartintervaltimer
+package com.smart.smartintervaltimer
 
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.os.Bundle
 import android.util.Log
-import android.view.LayoutInflater
 import android.widget.Button
 import com.google.android.material.materialswitch.MaterialSwitch
 import android.widget.Toast

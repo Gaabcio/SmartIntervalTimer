@@ -1,4 +1,4 @@
-package com.example.smartintervaltimer.ui.theme
+package com.smart.smartintervaltimer.ui.theme
 
 import androidx.compose.ui.graphics. Color
 

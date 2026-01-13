@@ -1,4 +1,4 @@
-package com.example.smartintervaltimer.ui.theme
+package com.smart.smartintervaltimer.ui.theme
 
 import android.os.Build
 import androidx.compose. foundation.isSystemInDarkTheme

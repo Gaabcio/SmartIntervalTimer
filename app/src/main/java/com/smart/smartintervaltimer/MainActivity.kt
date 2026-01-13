@@ -1,4 +1,4 @@
-package com.example.smartintervaltimer
+package com.smart.smartintervaltimer
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -18,7 +18,6 @@ import androidx.core.app.ActivityCompat
 import com.google.android.gms.location.*
 import com.google.android.gms.maps.*
 import com.google.android.gms.maps.model.*
-import com.google.android.material.textfield.TextInputEditText
 import org.json.JSONArray
 import java.util.*
 import android.content.ActivityNotFoundException
@@ -26,15 +25,12 @@ import android.util.Log
 import androidx.annotation.RequiresPermission
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
-import kotlin.div
 import android.speech.SpeechRecognizer
 import android.speech.RecognitionListener
 import android.os.Handler
 import android.os.Looper
 import androidx.appcompat.app.AlertDialog
-import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines. Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapReadyCallback {
@@ -111,7 +107,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         lifecycleScope.launch {
             try {
                 Log.d("MIGRATE", "Starting prefs->Room migration")
-                com.example.smartintervaltimer.data.MigrationHelper.importPrefsToRoomIfNeeded(
+                com.smart.smartintervaltimer.data.MigrationHelper.importPrefsToRoomIfNeeded(
                     applicationContext
                 )
                 Log.d("MIGRATE", "Migration finished")
@@ -876,9 +872,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         // Zapisz do bazy Room
         lifecycleScope.launch {
             try {
-                val repo = com.example.smartintervaltimer.data.TrainingRepository. getInstance(applicationContext)
+                val repo = com.smart.smartintervaltimer.data.TrainingRepository. getInstance(applicationContext)
 
-                val trainingRecord = com.example.smartintervaltimer.data.TrainingRecord(
+                val trainingRecord = com.smart.smartintervaltimer.data.TrainingRecord(
                     timestamp = System.currentTimeMillis(),
                     durationSec = durationSec,
                     distanceM = if (isOutdoorMode) distanceMeters else 0.0,
