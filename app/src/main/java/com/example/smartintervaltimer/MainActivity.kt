@@ -31,9 +31,13 @@ import android.speech.SpeechRecognizer
 import android.speech.RecognitionListener
 import android.os.Handler
 import android.os.Looper
+import androidx.appcompat.app.AlertDialog
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines. Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapReadyCallback {
-
 
     private var speechRecognizer: SpeechRecognizer? = null
     private var isListening = false
@@ -789,15 +793,123 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
     }
 
     private fun stopTimer() {
+        if (!isRunning && ! isPaused) {
+            timer?.cancel()
+            resetTrainingView()
+            updateUIButtons()
+            stopTimerService()
+            tvTotalTime.visibility = View.GONE
+            if (isOutdoorMode) stopOutdoorTracking()
+            return
+        }
+        showSaveTrainingDialog()
+    }
+
+    private fun showSaveTrainingDialog() {
+        AlertDialog.Builder(this)
+            .setTitle("Zakończenie treningu")
+            .setMessage("Czy chcesz zapisać ten trening?")
+            .setPositiveButton("Zapisz") { _, _ ->
+                saveTrainingAndStop()
+            }
+            .setNegativeButton("Nie zapisuj") { _, _ ->
+                finishTrainingWithoutSaving()
+            }
+            .setNeutralButton("Anuluj") { dialog, _ ->
+                dialog.dismiss()
+            }
+            .setCancelable(true)
+            .show()
+    }
+
+    private fun finishTrainingWithoutSaving() {
         timer?.cancel()
         isRunning = false
         isPaused = false
+
+        // Resetuj zmienne treningu
+        trainingStartTime = 0L
+        pausedAccumulated = 0L
+        pauseStartTime = 0L
+        totalDistanceMeters = 0.0
+        previousLocation = null
+
         resetTrainingView()
         speak("Trening zakończony")
         updateUIButtons()
         stopTimerService()
         tvTotalTime.visibility = View.GONE
-        if (isOutdoorMode) stopOutdoorTracking()
+
+        if (isOutdoorMode) {
+            stopOutdoorTracking()
+            routePoints.clear()
+            googleMap?. clear()
+        }
+    }
+
+    private fun saveTrainingAndStop() {
+        // Oblicz metadane treningu
+        val endTime = System.currentTimeMillis()
+        val durationSec = if (trainingStartTime > 0L) {
+            ((endTime - trainingStartTime - pausedAccumulated) / 1000L).coerceAtLeast(0L)
+        } else {
+            0L
+        }
+
+        val distanceMeters = totalDistanceMeters
+        val completedRounds = if (currentRound > rounds) rounds else currentRound
+
+        // Przygotuj dane trasy (jeśli outdoor)
+        val routeJson = if (isOutdoorMode && routePoints.isNotEmpty()) {
+            org.json.JSONArray().apply {
+                for (p in routePoints) {
+                    val obj = org.json.JSONObject()
+                    obj.put("lat", p. latitude)
+                    obj.put("lng", p.longitude)
+                    put(obj)
+                }
+            }. toString()
+        } else {
+            "[]"
+        }
+
+        // Zapisz do bazy Room
+        lifecycleScope.launch {
+            try {
+                val repo = com.example.smartintervaltimer.data.TrainingRepository. getInstance(applicationContext)
+
+                val trainingRecord = com.example.smartintervaltimer.data.TrainingRecord(
+                    timestamp = System.currentTimeMillis(),
+                    durationSec = durationSec,
+                    distanceM = if (isOutdoorMode) distanceMeters else 0.0,
+                    rounds = completedRounds,
+                    mode = if (isOutdoorMode) "Outdoor" else "Indoor",
+                    routeJson = routeJson
+                )
+
+                withContext(Dispatchers.IO) {
+                    repo.insert(trainingRecord)
+                }
+
+                Toast.makeText(
+                    this@MainActivity,
+                    "Trening zapisany ✅",
+                    Toast.LENGTH_SHORT
+                ).show()
+
+                speak("Trening zapisany")
+
+            } catch (e: Exception) {
+                Toast.makeText(
+                    this@MainActivity,
+                    "Błąd zapisu:  ${e.message}",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+
+            // Zakończ trening
+            finishTrainingWithoutSaving()
+        }
     }
 
     // --- WIBRACJE ---
@@ -976,12 +1088,14 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
                     startTraining()
                 }
             }
-            cmd.contains("zakończ") || cmd.contains("koniec") -> {
-                speak("Kończę trening")
-                stopTimer()
+            cmd.contains("zakończ") || cmd.contains("koniec") || cmd.contains("stop")-> {
+                if (isRunning || isPaused) {
+                    speak("Kończę trening")
+                    stopTimer()
+                }
             }
             else -> {
-                // Nie ogłaszamy błędu - nasłuchiwanie działa ciągle
+                // Nie ogłaszamy błędu
             }
         }
     }

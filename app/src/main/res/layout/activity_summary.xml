@@ -46,11 +46,11 @@
                     android:id="@+id/tvMode"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_marginBottom="12dp"
+                    android:drawablePadding="8dp"
                     android:text="Tryb:"
                     android:textAppearance="@style/TextAppearance.Material3.BodyLarge"
                     android:textColor="?attr/colorOnSurface"
-                    android:layout_marginBottom="12dp"
-                    android:drawablePadding="8dp"
                     app:drawableStartCompat="@android:drawable/ic_menu_compass" />
 
                 <TextView
@@ -61,18 +61,18 @@
                     android:textAppearance="@style/TextAppearance.Material3.BodyLarge"
                     android:textColor="?attr/colorOnSurface"
                     android:layout_marginBottom="12dp"
-                    android:drawablePadding="8dp"
+                    android:drawablePadding="24dp"
                     app:drawableStartCompat="@android:drawable/ic_lock_idle_alarm" />
 
                 <TextView
                     android:id="@+id/tvDistance"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_marginBottom="12dp"
+                    android:drawablePadding="8dp"
                     android:text="Dystans:"
                     android:textAppearance="@style/TextAppearance.Material3.BodyLarge"
                     android:textColor="?attr/colorOnSurface"
-                    android:layout_marginBottom="12dp"
-                    android:drawablePadding="8dp"
                     app:drawableStartCompat="@android:drawable/ic_menu_mylocation" />
 
                 <TextView
