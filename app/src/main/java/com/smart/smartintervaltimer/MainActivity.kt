@@ -78,6 +78,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
     private val routePoints = mutableListOf<LatLng>()
     private var fusedLocationProvider: FusedLocationProviderClient? = null
     private var locCallback: LocationCallback? = null
+    private var backPressedTime: Long = 0
+    private val BACK_PRESS_INTERVAL = 2000L
     private val TAG = "MainActivity"
 
     private var timerServiceIntent: Intent? = null
@@ -227,6 +229,22 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         mapView.onCreate(mapViewBundle)
         mapView.getMapAsync(this)
 
+        mapView.setOnTouchListener { v, event ->
+            when (event.action) {
+                android.view.MotionEvent.ACTION_DOWN,
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    // Blokuj ScrollView gdy użytkownik dotyka mapy
+                    findViewById<ScrollView>(R.id.scrollView)?.requestDisallowInterceptTouchEvent(true)
+                }
+                android.view.MotionEvent.ACTION_UP,
+                android.view.MotionEvent.ACTION_CANCEL -> {
+                    // Odblokuj ScrollView
+                    findViewById<ScrollView>(R.id.scrollView)?.requestDisallowInterceptTouchEvent(false)
+                }
+            }
+            false
+        }
+
         fusedLocationProvider = LocationServices.getFusedLocationProviderClient(this)
 
         // Wczytaj wartości prefs raz podczas tworzenia i ustaw widok
@@ -309,6 +327,22 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         // Gdy tryb Outdoor jest aktywny
         if (isOutdoorMode) {
             startOutdoorTracking()
+        }
+    }
+
+    override fun onBackPressed() {
+        if (backPressedTime + BACK_PRESS_INTERVAL > System.currentTimeMillis()) {
+            // Drugie kliknięcie - wyjdź z aplikacji
+            super.onBackPressed()
+            finishAffinity() // Zamknij całą aplikację
+        } else {
+            // Pierwsze kliknięcie - pokaż komunikat
+            Toast.makeText(
+                this,
+                "Kliknij ponownie, aby wyjść z aplikacji",
+                Toast.LENGTH_SHORT
+            ).show()
+            backPressedTime = System.currentTimeMillis()
         }
     }
 
@@ -789,7 +823,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
     }
 
     private fun stopTimer() {
-        if (!isRunning && ! isPaused) {
+        if (!isRunning && !isPaused) {
             timer?.cancel()
             resetTrainingView()
             updateUIButtons()
@@ -798,10 +832,39 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
             if (isOutdoorMode) stopOutdoorTracking()
             return
         }
-        showSaveTrainingDialog()
+
+        // WAŻNE: Zatrzymaj timer PRZED pokazaniem dialogu
+        val wasRunning = isRunning
+        val wasPaused = isPaused
+
+        // Zatrzymaj timer
+        timer?.cancel()
+        isRunning = false
+
+        // Zapisz stan na wypadek anulowania
+        val savedRemainingTime = remainingTime
+        val savedIsWorkPhase = isWorkPhase
+        val savedCurrentRound = currentRound
+        val savedCurrentWorkIndex = currentWorkIndex
+
+        showSaveTrainingDialog(
+            wasRunning = wasRunning,
+            wasPaused = wasPaused,
+            savedRemainingTime = savedRemainingTime,
+            savedIsWorkPhase = savedIsWorkPhase,
+            savedCurrentRound = savedCurrentRound,
+            savedCurrentWorkIndex = savedCurrentWorkIndex
+        )
     }
 
-    private fun showSaveTrainingDialog() {
+    private fun showSaveTrainingDialog(
+        wasRunning: Boolean,
+        wasPaused: Boolean,
+        savedRemainingTime: Long,
+        savedIsWorkPhase: Boolean,
+        savedCurrentRound: Int,
+        savedCurrentWorkIndex: Int
+    ) {
         AlertDialog.Builder(this)
             .setTitle("Zakończenie treningu")
             .setMessage("Czy chcesz zapisać ten trening?")
@@ -812,9 +875,28 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
                 finishTrainingWithoutSaving()
             }
             .setNeutralButton("Anuluj") { dialog, _ ->
+                // Przywróć stan treningu
+                remainingTime = savedRemainingTime
+                isWorkPhase = savedIsWorkPhase
+                currentRound = savedCurrentRound
+                currentWorkIndex = savedCurrentWorkIndex
+
+                if (wasRunning) {
+                    // Wznów timer
+                    if (isWorkPhase) {
+                        startWork(resume = true)
+                    } else {
+                        startRest(resume = true)
+                    }
+                } else if (wasPaused) {
+                    // Przywróć stan pauzy
+                    isPaused = true
+                    updateUIButtons()
+                }
+
                 dialog.dismiss()
             }
-            .setCancelable(true)
+            .setCancelable(false) // Wymuś wybór jednej z opcji
             .show()
     }
 
