@@ -15,6 +15,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.textfield.TextInputEditText
 import org.json.JSONArray
 import org.json.JSONObject
+import androidx.activity.OnBackPressedCallback
 
 class SettingsActivity : AppCompatActivity() {
 
@@ -29,6 +30,30 @@ class SettingsActivity : AppCompatActivity() {
 
     private var dirty: Boolean = false
 
+    private val onBackPressedCallback = object : OnBackPressedCallback(true) {
+        override fun handleOnBackPressed() {
+            if (dirty) {
+                MaterialAlertDialogBuilder(this@SettingsActivity)
+                    .setTitle("Niezapisane zmiany")
+                    .setMessage("Czy chcesz zapisać zmiany przed wyjściem?")
+                    .setPositiveButton("Zapisz") { _, _ ->
+                        saveSettings()
+                        Toast.makeText(this@SettingsActivity, "Ustawienia zapisane ✅", Toast.LENGTH_SHORT).show()
+                        finish()
+                    }
+                    .setNegativeButton("Odrzuć") { _, _ ->
+                        dirty = false
+                        Toast.makeText(this@SettingsActivity, "Zmiany odrzucone", Toast.LENGTH_SHORT).show()
+                        finish()
+                    }
+                    .setNeutralButton("Anuluj", null)
+                    .show()
+            } else {
+                finish()
+            }
+        }
+    }
+
     companion object {
         private const val TAG = "SettingsActivity"
     }
@@ -36,6 +61,8 @@ class SettingsActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
+
+        onBackPressedDispatcher.addCallback(this, onBackPressedCallback)
 
         rvIntervals = findViewById(R.id.rvIntervals)
         etRest = findViewById(R.id.etRest)
@@ -158,28 +185,5 @@ class SettingsActivity : AppCompatActivity() {
         editor.apply()
         dirty = false
         Log.d(TAG, "Settings saved.  Intervals JSON: ${intervalsArray.toString()}")
-    }
-
-    @SuppressLint("GestureBackNavigation")
-    override fun onBackPressed() {
-        if (dirty) {
-            MaterialAlertDialogBuilder(this)
-                .setTitle("Niezapisane zmiany")
-                .setMessage("Czy chcesz zapisać zmiany przed wyjściem?")
-                .setPositiveButton("Zapisz") { _, _ ->
-                    saveSettings()
-                    Toast. makeText(this, "Ustawienia zapisane ✅", Toast.LENGTH_SHORT).show()
-                    super.onBackPressed()
-                }
-                .setNegativeButton("Odrzuć") { _, _ ->
-                    dirty = false
-                    Toast.makeText(this, "Zmiany odrzucone", Toast.LENGTH_SHORT).show()
-                    super.onBackPressed()
-                }
-                . setNeutralButton("Anuluj", null)
-                .show()
-        } else {
-            super.onBackPressed()
-        }
     }
 }

@@ -32,6 +32,7 @@ import android.os.Looper
 import androidx.appcompat.app.AlertDialog
 import kotlinx.coroutines. Dispatchers
 import kotlinx.coroutines.withContext
+import androidx.activity.OnBackPressedCallback
 
 class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapReadyCallback {
 
@@ -93,6 +94,17 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         }
     }
 
+    private val onBackPressedCallback = object : OnBackPressedCallback(true) {
+        override fun handleOnBackPressed() {
+            if (backPressedTime + BACK_PRESS_INTERVAL > System.currentTimeMillis()) {
+                finishAffinity()
+            } else {
+                Toast.makeText(this@MainActivity, "Kliknij ponownie, aby wyjść z aplikacji", Toast.LENGTH_SHORT).show()
+                backPressedTime = System.currentTimeMillis()
+            }
+        }
+    }
+
     companion object {
         private const val LOCATION_REQUEST_CODE = 222
         private const val MAPVIEW_BUNDLE_KEY = "MapViewBundleKey"
@@ -105,6 +117,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         setupContinuousVoiceRecognition()
+
+        onBackPressedDispatcher.addCallback(this, onBackPressedCallback)
 
         lifecycleScope.launch {
             try {
@@ -229,34 +243,16 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         mapView.onCreate(mapViewBundle)
         mapView.getMapAsync(this)
 
-        mapView.setOnTouchListener { v, event ->
-            when (event.action) {
-                android.view.MotionEvent.ACTION_DOWN,
-                android.view.MotionEvent.ACTION_MOVE -> {
-                    // Blokuj ScrollView gdy użytkownik dotyka mapy
-                    findViewById<ScrollView>(R.id.scrollView)?.requestDisallowInterceptTouchEvent(true)
-                }
-                android.view.MotionEvent.ACTION_UP,
-                android.view.MotionEvent.ACTION_CANCEL -> {
-                    // Odblokuj ScrollView
-                    findViewById<ScrollView>(R.id.scrollView)?.requestDisallowInterceptTouchEvent(false)
-                }
-            }
-            false
-        }
-
         fusedLocationProvider = LocationServices.getFusedLocationProviderClient(this)
 
-        // Wczytaj wartości prefs raz podczas tworzenia i ustaw widok
         loadPrefsIntervals()
-        resetTrainingView() // ustawienie początkowego widoku (wywoływane tylko raz przy onCreate)
+        resetTrainingView()
 
         btnStart.setOnClickListener {
             if (!isRunning) {
-                // jeśli byliśmy w stanie paused -> startTraining() zajmie się wznowieniem lub nowym treningiem
                 startTraining()
             } else {
-                // jeśli running -> pauzuj
+
                 pauseTimer()
             }
         }
@@ -327,22 +323,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         // Gdy tryb Outdoor jest aktywny
         if (isOutdoorMode) {
             startOutdoorTracking()
-        }
-    }
-
-    override fun onBackPressed() {
-        if (backPressedTime + BACK_PRESS_INTERVAL > System.currentTimeMillis()) {
-            // Drugie kliknięcie - wyjdź z aplikacji
-            super.onBackPressed()
-            finishAffinity() // Zamknij całą aplikację
-        } else {
-            // Pierwsze kliknięcie - pokaż komunikat
-            Toast.makeText(
-                this,
-                "Kliknij ponownie, aby wyjść z aplikacji",
-                Toast.LENGTH_SHORT
-            ).show()
-            backPressedTime = System.currentTimeMillis()
         }
     }
 
@@ -696,7 +676,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
             override fun onFinish() {
                 isRunning = false
                 vibrate()
-                // jeśli są kolejne sekcje pracy w tej rundzie -> idź do następnej sekcji pracy
                 if (currentWorkIndex < workIntervals.size - 1) {
                     if (restAfterEachInterval && restTime > 0) {
                         speak("Czas odpoczynku")
@@ -760,10 +739,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
     private fun finishRound() {
         currentRound++
         if (currentRound > rounds) {
-            // --- stop tracking first (so ostatnie aktualizacje nie dorzucą punktów podczas przygotowywania podsumowania) ---
             if (isOutdoorMode) stopOutdoorTracking()
 
-            // --- przygotuj metadane podsumowania ---
             val endTime = System.currentTimeMillis()
             val durationSec =
                 ((endTime - trainingStartTime - pausedAccumulated) / 1000L).coerceAtLeast(0L)
@@ -777,7 +754,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
                 }
             }.toString()
 
-            // --- uruchom SummaryActivity z danymi ---
             val intent = Intent(this, SummaryActivity::class.java)
             intent.putExtra(SummaryActivity.EXTRA_DURATION_SEC, durationSec)
             intent.putExtra(SummaryActivity.EXTRA_DISTANCE_M, distanceMeters)
@@ -786,7 +762,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
             intent.putExtra(SummaryActivity.EXTRA_ROUTE_JSON, routeJson)
             startActivity(intent)
 
-            // --- dotychczasowa logika kończąca trening ---
             timer?.cancel()
             isRunning = false
             isPaused = false
@@ -833,15 +808,12 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
             return
         }
 
-        // WAŻNE: Zatrzymaj timer PRZED pokazaniem dialogu
         val wasRunning = isRunning
         val wasPaused = isPaused
 
-        // Zatrzymaj timer
         timer?.cancel()
         isRunning = false
 
-        // Zapisz stan na wypadek anulowania
         val savedRemainingTime = remainingTime
         val savedIsWorkPhase = isWorkPhase
         val savedCurrentRound = currentRound
@@ -882,21 +854,19 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
                 currentWorkIndex = savedCurrentWorkIndex
 
                 if (wasRunning) {
-                    // Wznów timer
                     if (isWorkPhase) {
                         startWork(resume = true)
                     } else {
                         startRest(resume = true)
                     }
                 } else if (wasPaused) {
-                    // Przywróć stan pauzy
                     isPaused = true
                     updateUIButtons()
                 }
 
                 dialog.dismiss()
             }
-            .setCancelable(false) // Wymuś wybór jednej z opcji
+            .setCancelable(false)
             .show()
     }
 
