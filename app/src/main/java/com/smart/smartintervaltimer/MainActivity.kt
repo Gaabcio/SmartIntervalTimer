@@ -36,6 +36,10 @@ import androidx.activity.OnBackPressedCallback
 
 class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapReadyCallback {
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LocaleHelper.wrapContext(newBase))
+    }
+
     private var speechRecognizer: SpeechRecognizer? = null
     private var isListening = false
     private var continuousListening = false
@@ -45,6 +49,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
     private lateinit var tvTotalTime: TextView
     private lateinit var layout: LinearLayout
     private lateinit var tts: TextToSpeech
+    private lateinit var spinnerLanguage: Spinner
     private var timer: CountDownTimer? = null
     private var isRunning = false
     private var isPaused = false
@@ -99,7 +104,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
             if (backPressedTime + BACK_PRESS_INTERVAL > System.currentTimeMillis()) {
                 finishAffinity()
             } else {
-                Toast.makeText(this@MainActivity, "Kliknij ponownie, aby wyjść z aplikacji", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@MainActivity, getString(R.string.main_toast_exit), Toast.LENGTH_SHORT).show()
                 backPressedTime = System.currentTimeMillis()
             }
         }
@@ -141,6 +146,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         mapView = findViewById(R.id.mapView)
         mapCard = findViewById(R.id.mapCard)
         tvVoiceStatus = findViewById(R.id.tvVoiceStatus)
+        spinnerLanguage = findViewById(R.id.spinnerLanguage)
+
+        // Setup language spinner
+        setupLanguageSpinner()
 
         val btnStart = findViewById<Button>(R.id.btnStart)
         val btnPause = findViewById<Button>(R.id.btnPause)
@@ -223,15 +232,30 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
 
         tts = TextToSpeech(this, this)
 
-        // Obsługa trybu
+        // Obsługa trybu Outdoor:
+        // - samo przełączenie NIE startuje śledzenia trasy ani liczenia dystansu
+        // - ma jedynie pokazać mapę i (jeśli są uprawnienia) wycentrować ją na obecnej lokalizacji
         switchOutdoor.setOnCheckedChangeListener { _, isChecked ->
             isOutdoorMode = isChecked
             if (isOutdoorMode) {
                 mapCard.visibility = View.VISIBLE
                 tvLiveDistance.visibility = View.VISIBLE
+
+                // Jeśli mamy już zgodę na lokalizację i zainicjalizowaną mapę,
+                // tylko wycentruj kamerę na bieżącym położeniu (bez rozpoczęcia śledzenia).
+                if (ActivityCompat.checkSelfPermission(
+                        this,
+                        Manifest.permission.ACCESS_FINE_LOCATION
+                    ) == PackageManager.PERMISSION_GRANTED
+                ) {
+                    centerMapOnCurrentLocation()
+                }
             } else {
                 mapCard.visibility = View.GONE
                 tvLiveDistance.visibility = View.GONE
+                // Jeśli trwa trening outdoor, zatrzymaj GPS;
+                // jeśli trening nie trwa, to i tak śledzenie nie jest aktywne.
+                stopOutdoorTracking()
             }
         }
 
@@ -262,15 +286,15 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
             if (continuousListening) {
                 // Wyłącz ciągłe nasłuchiwanie
                 stopContinuousListening()
-                Toast.makeText(this, "Nasłuchiwanie wyłączone", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.main_toast_voice_disabled), Toast.LENGTH_SHORT).show()
             } else {
                 // Włącz ciągłe nasłuchiwanie
                 continuousListening = true
                 startContinuousListening()
-                btnVoice.text = "Wyłącz nasłuchiwanie głosowe"
+                btnVoice.text = getString(R.string.main_btn_voice_disable)
                 tvVoiceStatus.visibility = View. VISIBLE
-                tvVoiceStatus.text = "🎤 Uruchamianie..."
-                Toast.makeText(this, "Nasłuchiwanie włączone.  Powiedz:  START, PAUZA, STOP", Toast.LENGTH_LONG).show()
+                tvVoiceStatus.text = getString(R.string.main_voice_status_starting)
+                Toast.makeText(this, getString(R.string.main_toast_voice_enabled), Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -290,7 +314,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
                 for (i in 0 until arr.length()) {
                     val obj = arr.optJSONObject(i) ?: continue
                     val dur = obj.optInt("duration", -1)
-                    val name = obj.optString("name", "").ifBlank { "Work ${i + 1}" }
+                    val name = obj.optString("name", "").ifBlank { getString(R.string.main_work_default) + " ${i + 1}" }
                     if (dur > 0) {
                         intervals.add(dur)
                         names.add(name)
@@ -310,7 +334,45 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         val single =
             getSharedPreferences("trainer_prefs", Context.MODE_PRIVATE).getInt("work_time", 30)
         workIntervals = mutableListOf(single)
-        workNames = mutableListOf("Work")
+        workNames = mutableListOf(getString(R.string.main_work_default))
+    }
+
+    private fun setupLanguageSpinner() {
+        val languages = arrayOf(getString(R.string.language_pl), getString(R.string.language_en))
+        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, languages)
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        spinnerLanguage.adapter = adapter
+
+        // Set current language
+        val currentLang = LocaleHelper.getCurrentLang(this)
+        val currentPosition = if (currentLang.startsWith("pl", ignoreCase = true)) 0 else 1
+        
+        var isInitializing = true
+        spinnerLanguage.setSelection(currentPosition)
+
+        // Handle language change
+        spinnerLanguage.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                if (isInitializing) {
+                    isInitializing = false
+                    return
+                }
+                
+                val newLang = if (position == 0) "pl" else "en"
+                if (LocaleHelper.getCurrentLang(this@MainActivity) != newLang) {
+                    LocaleHelper.setLocale(this@MainActivity, newLang)
+                    val langName = if (newLang == "pl") "Polski" else "English"
+                    Toast.makeText(
+                        this@MainActivity,
+                        getString(R.string.language_changed, langName),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    recreate()
+                }
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
     }
 
     @RequiresPermission(allOf = [Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION])
@@ -345,11 +407,19 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         if (wasIdle) {
             remainingTime = workIntervals.getOrNull(0)?.times(1000L) ?: 30 * 1000L
             tvTimer.text = formatTime(remainingTime / 1000)
-            tvPhaseInfo.text =
-                "${workNames.getOrNull(currentWorkIndex) ?: "Work"} — Runda $currentRound z $rounds"
+            tvPhaseInfo.text = getString(
+                R.string.main_phase_info,
+                workNames.getOrNull(currentWorkIndex) ?: getString(R.string.main_work_default),
+                currentRound,
+                rounds
+            )
         } else {
-            tvPhaseInfo.text =
-                "${workNames.getOrNull(currentWorkIndex) ?: "Work"} — Runda $currentRound z $rounds"
+            tvPhaseInfo.text = getString(
+                R.string.main_phase_info,
+                workNames.getOrNull(currentWorkIndex) ?: getString(R.string.main_work_default),
+                currentRound,
+                rounds
+            )
         }
 
         mapView.onResume()
@@ -383,7 +453,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
                 command.contains("start") -> startTraining()
                 command.contains("pauz") -> pauseTimer()
                 command.contains("stop") -> stopTimer()
-                else -> speak("Nie rozpoznano komendy")
+                else -> speak(getString(R.string.main_speak_command_not_recognized))
             }
         }
     }
@@ -444,12 +514,17 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         currentWorkIndex = 0
         remainingTime = (workIntervals.getOrNull(0) ?: 30) * 1000L
         tvTimer.text = formatTime(remainingTime / 1000)
-        tvPhaseInfo.text = "${workNames.getOrNull(0) ?: "Work"} — Runda $currentRound z $rounds"
+        tvPhaseInfo.text = getString(
+            R.string.main_phase_info,
+            workNames.getOrNull(0) ?: getString(R.string.main_work_default),
+            currentRound,
+            rounds
+        )
         isPaused = false
         isRunning = false
 
         tvTotalTime.visibility = View.GONE
-        tvTotalTime.text = "Łącznie: 00:00"
+        tvTotalTime.text = getString(R.string.main_total_time_label, "00:00")
         updateUIButtons()
 
         if (isOutdoorMode) {
@@ -493,13 +568,16 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         startTimerService()
 
         if (isOutdoorMode) {
-            // Prośba o lokalizację!
+            // Start śledzenia OUTDOOR tylko przy starcie treningu.
+            // Jeśli nie ma zgody — poproś użytkownika i wyjdź,
+            // a po udzieleniu zgody onRequestPermissionsResult ponownie uruchomi trening.
             if (
                 ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
                 != PackageManager.PERMISSION_GRANTED
             ) {
                 ActivityCompat.requestPermissions(
-                    this, arrayOf(Manifest.permission.ACCESS_FINE_LOCATION),
+                    this,
+                    arrayOf(Manifest.permission.ACCESS_FINE_LOCATION),
                     LOCATION_REQUEST_CODE
                 )
                 return
@@ -587,6 +665,28 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         previousLocation = null
     }
 
+    // Jednorazowe wycentrowanie mapy na bieżącej lokalizacji (bez śledzenia trasy i liczenia dystansu)
+    @SuppressLint("MissingPermission")
+    private fun centerMapOnCurrentLocation() {
+        val map = googleMap ?: return
+        val provider = fusedLocationProvider ?: return
+
+        if (ActivityCompat.checkSelfPermission(
+                this,
+                Manifest.permission.ACCESS_FINE_LOCATION
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+
+        provider.lastLocation
+            .addOnSuccessListener { location ->
+                val loc = location ?: return@addOnSuccessListener
+                val target = LatLng(loc.latitude, loc.longitude)
+                map.moveCamera(CameraUpdateFactory.newLatLngZoom(target, 17f))
+            }
+    }
+
 
     // Rysowanie trasy na mapie
     private fun updateRouteOnMap() {
@@ -655,9 +755,16 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
             remainingTime = (workIntervals.getOrNull(currentWorkIndex) ?: 30) * 1000L
         }
 
-        tvPhaseInfo.text =
-            "${workNames.getOrNull(currentWorkIndex) ?: "Work"} — Runda $currentRound z $rounds"
-        speak("Start pracy, ${workNames.getOrNull(currentWorkIndex) ?: "Praca"}")
+        tvPhaseInfo.text = getString(
+            R.string.main_phase_info,
+            workNames.getOrNull(currentWorkIndex) ?: getString(R.string.main_work_default),
+            currentRound,
+            rounds
+        )
+        speak(getString(
+            R.string.main_speak_work_start,
+            workNames.getOrNull(currentWorkIndex) ?: getString(R.string.main_work_default)
+        ))
 
         updateUIButtons()
 
@@ -668,7 +775,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
                 tvTimer.text = formatTime(remainingTime / 1000)
 
                 val totalTime = calculateTotalTime()
-                tvTotalTime.text = "Łącznie: $totalTime"
+                tvTotalTime.text = getString(R.string.main_total_time_label, totalTime)
                 tvTotalTime.visibility = View.VISIBLE
                 updateNotification()
             }
@@ -678,7 +785,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
                 vibrate()
                 if (currentWorkIndex < workIntervals.size - 1) {
                     if (restAfterEachInterval && restTime > 0) {
-                        speak("Czas odpoczynku")
+                        speak(getString(R.string.main_speak_rest_time))
                         startRest()
                     } else {
                         currentWorkIndex++
@@ -686,7 +793,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
                     }
                 } else {
                     if (restTime > 0) {
-                        speak("Czas odpoczynku")
+                        speak(getString(R.string.main_speak_rest_time))
                         startRest()
                     } else {
                         finishRound()
@@ -705,8 +812,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
             remainingTime = restTime * 1000L
         }
 
-        tvPhaseInfo.text = "Odpoczynek — Runda $currentRound z $rounds"
-        speak("Odpoczynek! Runda $currentRound z $rounds")
+        tvPhaseInfo.text = getString(R.string.main_phase_rest, currentRound, rounds)
+        speak(getString(R.string.main_speak_rest_round, currentRound, rounds))
 
         updateUIButtons()
 
@@ -717,7 +824,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
                 tvTimer.text = formatTime(remainingTime / 1000)
 
                 val totalTime = calculateTotalTime()
-                tvTotalTime.text = "Łącznie: $totalTime"
+                tvTotalTime.text = getString(R.string.main_total_time_label, totalTime)
                 tvTotalTime.visibility = View.VISIBLE
                 updateNotification()
             }
@@ -769,7 +876,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
             stopTimerService()
             resetTrainingView()
 
-            speak("Koniec treningu!")
+            speak(getString(R.string.main_speak_training_end))
             vibrate()
 
             if (isOutdoorMode) {
@@ -791,7 +898,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         isPaused = true
         timer?.cancel()
         isRunning = false
-        speak("Pauza")
+        speak(getString(R.string.main_speak_pause))
         updateUIButtons()
         updateNotification()
         if (isOutdoorMode) stopOutdoorTracking()
@@ -838,15 +945,15 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         savedCurrentWorkIndex: Int
     ) {
         AlertDialog.Builder(this)
-            .setTitle("Zakończenie treningu")
-            .setMessage("Czy chcesz zapisać ten trening?")
-            .setPositiveButton("Zapisz") { _, _ ->
+            .setTitle(getString(R.string.main_dialog_finish_title))
+            .setMessage(getString(R.string.main_dialog_finish_message))
+            .setPositiveButton(getString(R.string.main_dialog_save)) { _, _ ->
                 saveTrainingAndStop()
             }
-            .setNegativeButton("Nie zapisuj") { _, _ ->
+            .setNegativeButton(getString(R.string.main_dialog_dont_save)) { _, _ ->
                 finishTrainingWithoutSaving()
             }
-            .setNeutralButton("Anuluj") { dialog, _ ->
+            .setNeutralButton(getString(R.string.settings_btn_cancel)) { dialog, _ ->
                 // Przywróć stan treningu
                 remainingTime = savedRemainingTime
                 isWorkPhase = savedIsWorkPhase
@@ -883,7 +990,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         previousLocation = null
 
         resetTrainingView()
-        speak("Trening zakończony")
+        speak(getString(R.string.main_speak_training_finished))
         updateUIButtons()
         stopTimerService()
         tvTotalTime.visibility = View.GONE
@@ -994,13 +1101,18 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
 
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
-            tts.language = Locale("pl", "PL")
+            val currentLang = LocaleHelper.getCurrentLang(this)
+            tts.language = if (currentLang.startsWith("pl", ignoreCase = true)) {
+                Locale("pl", "PL")
+            } else {
+                Locale.US
+            }
         }
     }
 
     private fun setupContinuousVoiceRecognition() {
         if (! SpeechRecognizer.isRecognitionAvailable(this)) {
-            Toast.makeText(this, "Rozpoznawanie mowy niedostępne", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.main_toast_voice_unavailable), Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -1011,13 +1123,13 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
                 isListening = true
                 runOnUiThread {
                     tvVoiceStatus.visibility = View.VISIBLE
-                    tvVoiceStatus.text = "🎤 Nasłuchiwanie..."
+                    tvVoiceStatus.text = getString(R.string.main_voice_status_listening)
                 }
             }
 
             override fun onBeginningOfSpeech() {
                 runOnUiThread {
-                    tvVoiceStatus. text = "🎤 Rozpoznaję..."
+                    tvVoiceStatus. text = getString(R.string.main_voice_status_recognizing)
                 }
             }
 
@@ -1028,7 +1140,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
             override fun onEndOfSpeech() {
                 isListening = false
                 runOnUiThread {
-                    tvVoiceStatus.text = "⏳ Przetwarzanie..."
+                    tvVoiceStatus.text = getString(R.string.main_voice_status_processing)
                 }
             }
 
@@ -1036,7 +1148,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
                 isListening = false
                 runOnUiThread {
                     if (continuousListening) {
-                        tvVoiceStatus.text = "🎤 Nasłuchiwanie..."
+                        tvVoiceStatus.text = getString(R.string.main_voice_status_listening)
                     }
                 }
 
@@ -1054,7 +1166,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
                 val matches = results?.getStringArrayList(SpeechRecognizer. RESULTS_RECOGNITION)
                 matches?.firstOrNull()?.let { command ->
                     runOnUiThread {
-                        tvVoiceStatus.text = "✅ \"$command\""
+                        tvVoiceStatus.text = getString(R.string.main_voice_status_command, command)
                     }
                     processVoiceCommand(command)
                 }
@@ -1073,7 +1185,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
                 val matches = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                 matches?.firstOrNull()?.let { partial ->
                     runOnUiThread {
-                        tvVoiceStatus.text = "🎤 \"$partial.. .\""
+                        tvVoiceStatus.text = getString(R.string.main_voice_status_partial, partial)
                     }
                 }
             }
@@ -1109,7 +1221,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         speechRecognizer?.cancel()
         isListening = false
 
-        findViewById<Button>(R.id.btnVoice)?.text = "Włącz nasłuchiwanie głosowe"
+        findViewById<Button>(R.id.btnVoice)?.text = getString(R.string.main_btn_voice_enable)
         tvVoiceStatus.visibility = View.GONE
     }
 
@@ -1158,11 +1270,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
 
         if (requestCode == NOTIFICATION_PERMISSION_CODE) {
             if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                Toast.makeText(this, "Powiadomienia włączone ✅", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.main_toast_notifications_enabled), Toast.LENGTH_SHORT).show()
             } else {
                 Toast.makeText(
                     this,
-                    "Powiadomienia wyłączone - nie zobaczysz timera na ekranie blokady",
+                    getString(R.string.main_toast_notifications_disabled),
                     Toast.LENGTH_LONG
                 ).show()
             }
@@ -1171,31 +1283,35 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
             if (grantResults.isNotEmpty() && grantResults[0] == PackageManager. PERMISSION_GRANTED) {
                 continuousListening = true
                 startContinuousListening()
-                Toast.makeText(this, "Nasłuchiwanie głosowe włączone ✅", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.main_toast_audio_permission_granted), Toast.LENGTH_SHORT).show()
             } else {
-                Toast.makeText(this, "Bez uprawnień do mikrofonu komenda głosowa nie zadziała", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, getString(R.string.main_toast_audio_permission_denied), Toast.LENGTH_LONG).show()
             }
         }
 
         if (requestCode == LOCATION_REQUEST_CODE) {
-            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED)
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                 if (isOutdoorMode) {
-                    startOutdoorTracking()
+                    // Jeśli trening już wystartował (lub wznawiamy) – zacznij śledzić trasę
+                    if (isRunning || isPaused) {
+                        startOutdoorTracking()
+                    } else {
+                        // Jeśli zgoda była wymagana przy starcie treningu (przycisk START),
+                        // startTraining został przerwany wcześniej i trzeba go wznowić.
+                        startTraining()
+                    }
                 }
-            // Jeśli czekaliśmy na zgodę przed startem treningu
-            if (!isRunning && !isPaused && isOutdoorMode) {
-                startTraining()
+            } else {
+                // Zgoda odrzucona
+                Toast.makeText(
+                    this,
+                    "Bez zgody na lokalizację tryb Outdoor nie będzie działać.",
+                    Toast.LENGTH_LONG
+                ).show()
+                // Automatycznie wyłącz tryb Outdoor
+                switchOutdoor.isChecked = false
+                isOutdoorMode = false
             }
-        } else {
-            // Zgoda odrzucona
-            Toast.makeText(
-                this,
-                "Bez zgody na lokalizację tryb Outdoor nie będzie działać.",
-                Toast.LENGTH_LONG
-            ).show()
-            // Automatycznie wyłącz tryb Outdoor
-            switchOutdoor.isChecked = false
-            isOutdoorMode = false
         }
     }
     private fun computeTotalDistanceMeters(points: List<com.google.android.gms.maps.model.LatLng>): Double {
@@ -1235,18 +1351,27 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         if (!isRunning && !isPaused) return
 
         val phase = if (isWorkPhase) {
-            "${workNames.getOrNull(currentWorkIndex) ?: "Work"} — Runda $currentRound/$rounds"
+            getString(
+                R.string.main_notification_phase_work,
+                workNames.getOrNull(currentWorkIndex) ?: getString(R.string.main_work_default),
+                currentRound,
+                rounds
+            )
         } else {
-            "Odpoczynek — Runda $currentRound/$rounds"
+            getString(R.string.main_notification_phase_rest, currentRound, rounds)
         }
 
         val remainingTimeStr = formatTime(remainingTime / 1000)
         val totalTimeStr = calculateTotalTime()
+        
+        // Sformatuj powiadomienie z poprawnym lokalem
+        val notificationText = getString(R.string.timer_service_notification_text, remainingTimeStr, totalTimeStr)
 
         val intent = Intent(this, TimerService::class.java).apply {
             putExtra(TimerService.EXTRA_PHASE, phase)
             putExtra(TimerService.EXTRA_REMAINING_TIME, remainingTimeStr)
             putExtra(TimerService.EXTRA_TOTAL_TIME, totalTimeStr)
+            putExtra(TimerService.EXTRA_NOTIFICATION_TEXT, notificationText)
             putExtra(TimerService.EXTRA_IS_PAUSED, isPaused)
         }
 
@@ -1266,12 +1391,12 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         }
         return formatTime(elapsed / 1000)
     }
-}
 
-private fun formatDistance(meters: Double): String {
-    return if (meters >= 1000.0) {
-        String.format(Locale.getDefault(), "Dystans: %.2f km", meters / 1000.0)
-    } else {
-        String.format(Locale.getDefault(), "Dystans: %.0f m", meters)
+    private fun formatDistance(meters: Double): String {
+        return if (meters >= 1000.0) {
+            String.format(Locale.getDefault(), getString(R.string.main_distance_format_km), meters / 1000.0)
+        } else {
+            String.format(Locale.getDefault(), getString(R.string.main_distance_format_m), meters)
+        }
     }
 }

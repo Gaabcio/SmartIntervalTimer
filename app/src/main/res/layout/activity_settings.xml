@@ -14,7 +14,7 @@
         android:id="@+id/tvIntervalsLabel"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Interwały pracy"
+        android:text="@string/about_app_title"
         android:textAppearance="@style/TextAppearance.Material3.HeadlineMedium"
         android:textColor="?attr/colorOnSurface"
         android:layout_marginBottom="16dp"
@@ -25,7 +25,7 @@
     <com.google.android.material.textfield.TextInputLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:hint="Czas odpoczynku (s)"
+        android:hint="@string/settings_rest_time_hint"
         android:layout_marginBottom="12dp"
         style="@style/Widget.Material3.TextInputLayout.OutlinedBox">
 
@@ -41,7 +41,7 @@
     <com.google.android.material.textfield.TextInputLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:hint="Rundy"
+        android:hint="@string/settings_rounds_hint"
         android:layout_marginBottom="16dp"
         style="@style/Widget.Material3.TextInputLayout.OutlinedBox">
 
@@ -58,7 +58,7 @@
         android:id="@+id/switchRestAfterEach"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Odpoczynek po każdym interwale"
+        android:text="@string/settings_rest_after_each"
         android:layout_marginBottom="16dp" />
 
     <!-- Add Interval Button -->
@@ -67,7 +67,7 @@
         style="@style/Widget.Material3.Button.OutlinedButton.Icon"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Dodaj interwał"
+        android:text="@string/settings_btn_add_interval"
         android:layout_marginBottom="16dp"
         app:icon="@android:drawable/ic_input_add"
         app:iconGravity="textStart" />
@@ -94,7 +94,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Zapisz"
+            android:text="@string/settings_btn_save"
             android:layout_marginEnd="8dp"
             app:icon="@android:drawable/ic_menu_save"
             app:iconGravity="textStart" />
@@ -105,7 +105,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Anuluj"
+            android:text="@string/settings_btn_cancel"
             android:layout_marginStart="8dp" />
     </LinearLayout>
 

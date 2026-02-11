@@ -1,5 +1,6 @@
 package com.smart.smartintervaltimer
 
+import android.content.Context
 import android.os.Bundle
 import android.view.View
 import android.widget.Button
@@ -16,6 +17,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 class SummaryActivity : AppCompatActivity(), OnMapReadyCallback {
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LocaleHelper.wrapContext(newBase))
+    }
 
     private lateinit var mapView: MapView
     private var googleMap: GoogleMap? = null
@@ -65,9 +70,9 @@ class SummaryActivity : AppCompatActivity(), OnMapReadyCallback {
         routeJsonStr = intent.getStringExtra(EXTRA_ROUTE_JSON) ?: "[]"
         val fromHistory = intent.getBooleanExtra(EXTRA_FROM_HISTORY, false)
 
-        tvMode.text = "Tryb: $modeStr"
-        tvDuration.text = "Czas: ${formatDuration(durationSec)}"
-        tvRounds.text = "Rundy: $rounds"
+        tvMode.text = getString(R.string.summary_mode_inline) + " $modeStr"
+        tvDuration.text = getString(R.string.summary_duration_inline) + " ${formatDuration(durationSec)}"
+        tvRounds.text = getString(R.string.summary_rounds_inline) + " $rounds"
 
         // Jeśli tryb Indoor — ukryj mapę i dystans
         if (modeStr.equals("Indoor", ignoreCase = true)) {
@@ -77,7 +82,7 @@ class SummaryActivity : AppCompatActivity(), OnMapReadyCallback {
             mapInitialized = false
         } else {
             // Outdoor — pokaż dystans i zainicjalizuj mapę
-            tvDistance.text = "Dystans: ${"%.0f".format(distanceM)} m"
+            tvDistance.text = getString(R.string.summary_distance_inline) + " ${"%.0f".format(distanceM)} m"
             tvDistance.visibility = View.VISIBLE
 
             // MapView lifecycle init (tylko dla Outdoor)

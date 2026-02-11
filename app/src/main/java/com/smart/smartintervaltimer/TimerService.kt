@@ -26,6 +26,7 @@ class TimerService : Service() {
         const val EXTRA_REMAINING_TIME = "remaining_time"
         const val EXTRA_TOTAL_TIME = "total_time"
         const val EXTRA_IS_PAUSED = "is_paused"
+        const val EXTRA_NOTIFICATION_TEXT = "notification_text"
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -68,9 +69,10 @@ class TimerService : Service() {
                 val phase = intent?. getStringExtra(EXTRA_PHASE) ?: "Trening"
                 val remainingTime = intent?.getStringExtra(EXTRA_REMAINING_TIME) ?: "00:00"
                 val totalTime = intent?.getStringExtra(EXTRA_TOTAL_TIME) ?: "00:00"
+                val notificationText = intent?.getStringExtra(EXTRA_NOTIFICATION_TEXT) ?: ""
                 val isPaused = intent?.getBooleanExtra(EXTRA_IS_PAUSED, false) ?: false
 
-                val notification = buildNotification(phase, remainingTime, totalTime, isPaused)
+                val notification = buildNotification(phase, remainingTime, totalTime, notificationText, isPaused)
                 startForeground(NOTIFICATION_ID, notification)
             }
         }
@@ -99,6 +101,7 @@ class TimerService : Service() {
         phase: String,
         remainingTime: String,
         totalTime: String,
+        notificationText: String,
         isPaused: Boolean
     ): Notification {
         val openIntent = Intent(this, MainActivity::class.java).apply {
@@ -130,12 +133,12 @@ class TimerService : Service() {
         } else {
             android.R.drawable.ic_media_pause
         }
-        val pauseResumeText = if (isPaused) "Wznów" else "Pauza"
+        val pauseResumeText = if (isPaused) getString(R.string.timer_action_resume) else getString(R.string.timer_action_pause)
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle(phase)
-            .setContentText("⏱ $remainingTime  •  📊 Łącznie: $totalTime")
+            .setContentText(notificationText)
             .setSubText("Smart Interval Timer")
             .setContentIntent(openPendingIntent)
             .setOngoing(true)
@@ -148,7 +151,7 @@ class TimerService : Service() {
             .setColorized(true)
             .setColor(0xFF00BCD4.toInt())
             .addAction(pauseResumeIcon, pauseResumeText, pauseResumePendingIntent)
-            . addAction(android.R.drawable.ic_delete, "Stop", stopPendingIntent)
+            .addAction(android.R.drawable.ic_delete, getString(R.string.timer_action_stop), stopPendingIntent)
 
             .setStyle(
                 MediaNotificationCompat.MediaStyle()

@@ -2,10 +2,10 @@
     <string name="app_name">SmartIntervalTimer</string>
 
     <!-- About Activity -->
-    <string name="about_app_icon">App icon</string>
+    <string name="about_app_icon">Ikona aplikacji</string>
     <string name="about_app_title">Smart Interval Timer</string>
     <string name="about_version_label">Wersja</string>
-    <string name="about_version_number">1.0</string>
+    <string name="about_version_number">1.2</string>
     <string name="about_description_label">Opis</string>
     <string name="about_description_text">Smart Interval Timer to zaawansowana aplikacja do treningów interwałowych, oferująca:\n\n• Konfigurowalne interwały pracy i odpoczynku\n• Śledzenie GPS dla treningów outdoor\n• Historię treningów\n• Komendy głosowe\n• Powiadomienia z kontrolami</string>
     <string name="about_authors_label">Autorzy</string>
@@ -13,4 +13,133 @@
     <string name="about_author_2">Kacper Ligęza</string>
     <string name="about_back_button">Powrót</string>
     <string name="about_button">O aplikacji</string>
+
+    <!-- Main Activity -->
+    <string name="main_timer_default">00:00</string>
+    <string name="main_total_time">Łącznie: %s</string>
+    <string name="main_distance">Dystans: %s m</string>
+    <string name="main_outdoor_switch">Outdoor (śledzenie GPS)</string>
+    <string name="main_btn_start">START</string>
+    <string name="main_btn_pause">PAUZA</string>
+    <string name="main_btn_stop">STOP</string>
+    <string name="main_btn_resume">WZNÓW</string>
+    <string name="main_btn_history">Historia</string>
+    <string name="main_btn_settings">Ustawienia</string>
+    <string name="main_btn_voice_enable">Włącz nasłuchiwanie głosowe</string>
+    <string name="main_btn_voice_disable">Wyłącz nasłuchiwanie głosowe</string>
+    <string name="main_voice_status_starting">🎤 Uruchamianie…</string>
+    <string name="main_voice_status_listening">🎤 Nasłuchiwanie…</string>
+    <string name="main_voice_status_recognizing">🎤 Rozpoznaję…</string>
+    <string name="main_voice_status_processing">⏳ Przetwarzanie…</string>
+    <string name="main_voice_status_command">✅ "%s"</string>
+    <string name="main_voice_status_partial">🎤 "%s..."</string>
+    <string name="main_toast_voice_disabled">Nasłuchiwanie wyłączone</string>
+    <string name="main_toast_notifications_enabled">Powiadomienia włączone ✅</string>
+    <string name="main_toast_notifications_disabled">Powiadomienia wyłączone - nie zobaczysz timera na ekranie blokady</string>
+    <string name="main_toast_audio_permission_granted">Nasłuchiwanie głosowe włączone ✅</string>
+    <string name="main_toast_audio_permission_denied">Bez uprawnień do mikrofonu komenda głosowa nie zadziała</string>
+    <string name="main_phase_info">%1$s — Runda %2$d z %3$d</string>
+    <string name="main_work_default">Praca</string>
+    <string name="main_rest">Odpoczynek</string>
+    <string name="main_toast_voice_enabled">Nasłuchiwanie włączone. Powiedz: START, PAUZA, STOP</string>
+    <string name="main_toast_cannot_open_settings">Nie można uruchomić ustawień (brak aktywności).</string>
+    <string name="main_toast_cannot_open_history">Nie można otworzyć historii: %s</string>
+    <string name="main_toast_cannot_open_about">Nie można otworzyć informacji o aplikacji: %s</string>
+    <string name="main_toast_training_saved">Trening zapisany ✅</string>
+    <string name="main_toast_save_error">Błąd zapisu: %s</string>
+    <string name="main_toast_permission_denied">Bez zgody na lokalizację tryb Outdoor nie będzie działać.</string>
+    <string name="main_toast_voice_unavailable">Rozpoznawanie mowy niedostępne</string>
+    <string name="main_toast_exit">Kliknij ponownie, aby wyjść z aplikacji</string>
+    <string name="main_dialog_finish_title">Zakończenie treningu</string>
+    <string name="main_dialog_finish_message">Czy chcesz zapisać ten trening?</string>
+    <string name="main_dialog_save">Zapisz</string>
+    <string name="main_dialog_dont_save">Nie zapisuj</string>
+    <string name="main_speak_training_saved">Trening zapisany</string>
+    <string name="main_speak_start">Start</string>
+    <string name="main_speak_pause">Pauza</string>
+    <string name="main_speak_resume">Wznawiam</string>
+    <string name="main_speak_stop">Kończę trening</string>
+    <string name="main_speak_work_start">Start pracy, %s</string>
+    <string name="main_speak_rest_start">Odpoczynek</string>
+    <string name="main_speak_rest_time">Czas odpoczynku</string>
+    <string name="main_speak_rest_round">Odpoczynek! Runda %1$d z %2$d</string>
+    <string name="main_speak_training_end">Koniec treningu!</string>
+    <string name="main_speak_training_finished">Trening zakończony</string>
+    <string name="main_speak_command_not_recognized">Nie rozpoznano komendy</string>
+    <string name="main_distance_format_km">Dystans: %.2f km</string>
+    <string name="main_distance_format_m">Dystans: %.0f m</string>
+    <string name="main_phase_rest">Odpoczynek — Runda %1$d z %2$d</string>
+    <string name="main_notification_phase_work">%1$s — Runda %2$d/%3$d</string>
+    <string name="main_notification_phase_rest">Odpoczynek — Runda %1$d/%2$d</string>
+    <string name="main_total_time_label">Łącznie: %s</string>
+    <string name="history_dialog_delete_message">Czy na pewno chcesz usunąć trening z dnia %s?</string>
+    <string name="history_toast_deleted">Usunięto trening</string>
+    <string name="history_dialog_confirm_clear_title">Wyczyść historię</string>
+    <string name="history_dialog_confirm_clear_message">Czy na pewno usunąć wszystkie zapisane treningi?</string>
+    <string name="history_dialog_confirm_clear_yes">Tak</string>
+    <string name="history_dialog_confirm_clear_no">Nie</string>
+    <string name="timer_service_notification_text">⏱ %1$s  •  📋 Łącznie: %2$s</string>
+    <string name="settings_work_default">Praca</string>
+    <string name="settings_interval_format">%s sec</string>
+
+    <!-- Settings Activity -->
+    <string name="settings_title">Ustawienia</string>
+    <string name="settings_rest_time_hint">Czas odpoczynku (s)</string>
+    <string name="settings_rounds_hint">Rundy</string>
+    <string name="settings_rest_after_each">Odpoczynek po każdym interwale</string>
+    <string name="settings_btn_add_interval">Dodaj interwał</string>
+    <string name="settings_btn_save">Zapisz</string>
+    <string name="settings_btn_cancel">Anuluj</string>
+    <string name="settings_dialog_add_title">Dodaj nowy interwał</string>
+    <string name="settings_dialog_add_positive">Dodaj</string>
+    <string name="settings_dialog_add_negative">Anuluj</string>
+    <string name="settings_toast_min_one_interval">Musisz mieć przynajmniej jeden interwał pracy</string>
+    <string name="settings_toast_interval_removed">Usunięto interwał: %s (zmiany niezapisane)</string>
+    <string name="settings_toast_saved">Ustawienia zapisane ✅</string>
+    <string name="settings_dialog_unsaved_title">Niezapisane zmiany</string>
+    <string name="settings_dialog_unsaved_message">Czy chcesz zapisać zmiany przed wyjściem?</string>
+    <string name="settings_dialog_unsaved_save">Zapisz</string>
+    <string name="settings_dialog_unsaved_discard">Odrzuć</string>
+    <string name="settings_dialog_unsaved_cancel">Anuluj</string>
+    <string name="settings_toast_discarded">Zmiany odrzucone</string>
+
+    <!-- History Activity -->
+    <string name="history_title">Historia treningów</string>
+    <string name="history_btn_clear">Wyczyść</string>
+    <string name="history_hint">💡 Przytrzymaj trening, aby usunąć</string>
+    <string name="history_empty">Brak zapisanych treningów</string>
+    <string name="history_dialog_clear_title">Wyczyść historię</string>
+    <string name="history_dialog_clear_message">Czy na pewno chcesz usunąć całą historię?</string>
+    <string name="history_dialog_clear_yes">Tak</string>
+    <string name="history_dialog_clear_no">Nie</string>
+    <string name="history_dialog_delete_title">Usuń trening</string>
+
+    <string name="history_toast_cleared">Historia wyczyszczona</string>
+    <string name="history_mode_outdoor">Outdoor</string>
+    <string name="history_mode_indoor">Indoor</string>
+
+    <!-- Summary Activity -->
+    <string name="summary_mode_label">Tryb:</string>
+    <string name="summary_duration_label">Czas:</string>
+    <string name="summary_distance_label">Dystans:</string>
+    <string name="summary_rounds_label">Rundy:</string>
+    <string name="summary_btn_save">Zapisz</string>
+    <string name="summary_btn_close">Zamknij</string>
+    <string name="summary_toast_already_saved">Ten trening został już zapisany.</string>
+    <string name="summary_toast_saved">Trening zapisany!</string>
+    <string name="summary_toast_duplicate">Ten trening został już zapisany wcześniej.</string>
+    <string name="summary_toast_save_error">Błąd zapisu: %s</string>
+    <string name="summary_mode_inline">Tryb:</string>
+    <string name="summary_duration_inline">Czas:</string>
+    <string name="summary_distance_inline">Dystans:</string>
+    <string name="summary_rounds_inline">Rundy:</string>
+
+    <!-- Language -->
+    <string name="language_pl">PL</string>
+    <string name="language_en">EN</string>
+    <string name="language_changed">Język zmieniony na %s</string>
+    <string name="main_dialog_cancel">Anuluj</string>
+    <string name="timer_action_resume">Wznów</string>
+    <string name="timer_action_pause">Pauza</string>
+    <string name="timer_action_stop">Stop</string>
 </resources>

@@ -1,0 +1,145 @@
+<resources>
+    <string name="app_name">SmartIntervalTimer</string>
+
+    <!-- About Activity -->
+    <string name="about_app_icon">App icon</string>
+    <string name="about_app_title">Smart Interval Timer</string>
+    <string name="about_version_label">Version</string>
+    <string name="about_version_number">1.2</string>
+    <string name="about_description_label">Description</string>
+    <string name="about_description_text">Smart Interval Timer is an advanced app for interval training, offering:\n\n• Customizable work and rest intervals\n• GPS tracking for outdoor workouts\n• Training history\n• Voice commands\n• Notifications with controls</string>
+    <string name="about_authors_label">Authors</string>
+    <string name="about_author_1">Gabriel Łasicki</string>
+    <string name="about_author_2">Kacper Ligęza</string>
+    <string name="about_back_button">Back</string>
+    <string name="about_button">About</string>
+
+    <!-- Main Activity -->
+    <string name="main_timer_default">00:00</string>
+    <string name="main_total_time">Total: %s</string>
+    <string name="main_distance">Distance: %s m</string>
+    <string name="main_outdoor_switch">Outdoor (GPS tracking)</string>
+    <string name="main_btn_start">START</string>
+    <string name="main_btn_pause">PAUSE</string>
+    <string name="main_btn_stop">STOP</string>
+    <string name="main_btn_resume">RESUME</string>
+    <string name="main_btn_history">History</string>
+    <string name="main_btn_settings">Settings</string>
+    <string name="main_btn_voice_enable">Enable voice listening</string>
+    <string name="main_btn_voice_disable">Disable voice listening</string>
+    <string name="main_voice_status_starting">🎤 Starting…</string>
+    <string name="main_voice_status_listening">🎤 Listening…</string>
+    <string name="main_voice_status_recognizing">🎤 Recognizing…</string>
+    <string name="main_voice_status_processing">⏳ Processing…</string>
+    <string name="main_voice_status_command">✅ "%s"</string>
+    <string name="main_voice_status_partial">🎤 "%s..."</string>
+    <string name="main_toast_voice_disabled">Voice listening disabled</string>
+    <string name="main_toast_notifications_enabled">Notifications enabled ✅</string>
+    <string name="main_toast_notifications_disabled">Notifications disabled - you won\'t see the timer on lock screen</string>
+    <string name="main_toast_audio_permission_granted">Voice listening enabled ✅</string>
+    <string name="main_toast_audio_permission_denied">Without microphone permission, voice commands won\'t work</string>
+    <string name="main_phase_info">%1$s — Round %2$d of %3$d</string>
+    <string name="main_work_default">Work</string>
+    <string name="main_rest">Rest</string>
+    <string name="main_toast_voice_enabled">Voice listening enabled. Say: START, PAUSE, STOP</string>
+    <string name="main_toast_cannot_open_settings">Cannot open settings (activity not found).</string>
+    <string name="main_toast_cannot_open_history">Cannot open history: %s</string>
+    <string name="main_toast_cannot_open_about">Cannot open about: %s</string>
+    <string name="main_toast_training_saved">Training saved ✅</string>
+    <string name="main_toast_save_error">Save error: %s</string>
+    <string name="main_toast_permission_denied">Without location permission, Outdoor mode will not work.</string>
+    <string name="main_toast_voice_unavailable">Voice recognition unavailable</string>
+    <string name="main_toast_exit">Tap again to exit</string>
+    <string name="main_dialog_finish_title">Finish training</string>
+    <string name="main_dialog_finish_message">Do you want to save this training?</string>
+    <string name="main_dialog_save">Save</string>
+    <string name="main_dialog_dont_save">Don\'t save</string>
+    <string name="main_speak_training_saved">Training saved</string>
+    <string name="main_speak_start">Start</string>
+    <string name="main_speak_pause">Pause</string>
+    <string name="main_speak_resume">Resuming</string>
+    <string name="main_speak_stop">Finishing training</string>
+    <string name="main_speak_work_start">Work start, %s</string>
+    <string name="main_speak_rest_start">Rest</string>
+    <string name="main_speak_rest_time">Rest time</string>
+    <string name="main_speak_rest_round">Rest! Round %1$d of %2$d</string>
+    <string name="main_speak_training_end">Training finished!</string>
+    <string name="main_speak_training_finished">Training completed</string>
+    <string name="main_speak_command_not_recognized">Command not recognized</string>
+    <string name="main_distance_format_km">Distance: %.2f km</string>
+    <string name="main_distance_format_m">Distance: %.0f m</string>
+    <string name="main_phase_rest">Rest — Round %1$d of %2$d</string>
+    <string name="main_notification_phase_work">%1$s — Round %2$d/%3$d</string>
+    <string name="main_notification_phase_rest">Rest — Round %1$d of %2$d</string>
+    <string name="main_total_time_label">Total: %s</string>
+    <string name="history_dialog_delete_message">Are you sure you want to delete training from %s?</string>
+    <string name="history_dialog_confirm_clear_title">Clear history</string>
+    <string name="history_dialog_confirm_clear_message">Are you sure you want to delete all saved trainings?</string>
+    <string name="history_dialog_confirm_clear_yes">Yes</string>
+    <string name="history_dialog_confirm_clear_no">No</string>
+    <string name="timer_service_notification_text">⏱ %1$s  •  📋 Total: %2$s</string>
+    <string name="settings_work_default">Work</string>
+    <string name="settings_interval_format">%s sec</string>
+
+    <!-- Settings Activity -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_rest_time_hint">Rest time (s)</string>
+    <string name="settings_rounds_hint">Rounds</string>
+    <string name="settings_rest_after_each">Rest after each interval</string>
+    <string name="settings_btn_add_interval">Add interval</string>
+    <string name="settings_btn_save">Save</string>
+    <string name="settings_btn_cancel">Cancel</string>
+    <string name="settings_dialog_add_title">Add new interval</string>
+    <string name="settings_dialog_add_positive">Add</string>
+    <string name="settings_dialog_add_negative">Cancel</string>
+    <string name="settings_toast_min_one_interval">You must have at least one work interval</string>
+    <string name="settings_toast_interval_removed">Interval removed: %s (changes not saved)</string>
+    <string name="settings_toast_saved">Settings saved ✅</string>
+    <string name="settings_dialog_unsaved_title">Unsaved changes</string>
+    <string name="settings_dialog_unsaved_message">Do you want to save changes before exiting?</string>
+    <string name="settings_dialog_unsaved_save">Save</string>
+    <string name="settings_dialog_unsaved_discard">Discard</string>
+    <string name="settings_dialog_unsaved_cancel">Cancel</string>
+    <string name="settings_toast_discarded">Changes discarded</string>
+
+    <!-- History Activity -->
+    <string name="history_title">Training history</string>
+    <string name="history_btn_clear">Clear</string>
+    <string name="history_hint">💡 Long press to delete</string>
+    <string name="history_empty">No saved trainings</string>
+    <string name="history_dialog_clear_title">Clear history</string>
+    <string name="history_dialog_clear_message">Are you sure you want to delete all history?</string>
+    <string name="history_dialog_clear_yes">Yes</string>
+    <string name="history_dialog_clear_no">No</string>
+    <string name="history_dialog_delete_title">Delete training</string>
+    <string name="history_toast_cleared">History cleared</string>
+    <string name="history_toast_deleted">Training deleted</string>
+    <string name="history_mode_outdoor">Outdoor</string>
+    <string name="history_mode_indoor">Indoor</string>
+
+    <!-- Summary Activity -->
+    <string name="summary_mode_label">Mode:</string>
+    <string name="summary_duration_label">Duration:</string>
+    <string name="summary_distance_label">Distance:</string>
+    <string name="summary_rounds_label">Rounds:</string>
+    <string name="summary_btn_save">Save</string>
+    <string name="summary_btn_close">Close</string>
+    <string name="summary_toast_already_saved">This training has already been saved.</string>
+    <string name="summary_toast_saved">Training saved!</string>
+    <string name="summary_toast_duplicate">This training was already saved previously.</string>
+    <string name="summary_toast_save_error">Save error: %s</string>
+    <string name="summary_mode_inline">Mode:</string>
+    <string name="summary_duration_inline">Duration:</string>
+    <string name="summary_distance_inline">Distance:</string>
+    <string name="summary_rounds_inline">Rounds:</string>
+
+    <!-- Language -->
+    <string name="language_pl">PL</string>
+    <string name="language_en">EN</string>
+    <string name="language_changed">Language changed to %s</string>
+    <string name="main_dialog_cancel">Cancel</string>
+    <string name="timer_action_resume">Resume</string>
+    <string name="timer_action_pause">Pause</string>
+    <string name="timer_action_stop">Stop</string>
+</resources>
+

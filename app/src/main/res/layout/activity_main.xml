@@ -1,17 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:fillViewport="true">
+    android:layout_height="match_parent">
 
-    <LinearLayout
-        android:id="@+id/mainLayout"
+    <!-- Główna zawartość w ScrollView -->
+    <ScrollView
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:gravity="center"
-        android:padding="24dp">
+        android:layout_height="match_parent"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:id="@+id/mainLayout"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:gravity="center"
+            android:padding="24dp">
 
         <!-- Timer Display -->
         <com.google.android.material.card.MaterialCardView
@@ -25,13 +30,13 @@
             <TextView
                 android:id="@+id/tvTimer"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="00:00"
-                android:textSize="64sp"
-                android:textStyle="bold"
-                android:textColor="?attr/colorOnSurface"
+                android:layout_height="match_parent"
                 android:fontFamily="sans-serif-medium"
-                android:padding="32dp" />
+                android:padding="32dp"
+                android:text="@string/main_timer_default"
+                android:textColor="?attr/colorOnSurface"
+                android:textSize="64sp"
+                android:textStyle="bold" />
         </com.google.android.material.card.MaterialCardView>
 
         <TextView
@@ -62,7 +67,7 @@
             android:id="@+id/tvLiveDistance"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Dystans:  0 m"
+            android:text=""
             android:textSize="14sp"
             android:layout_marginBottom="16dp"
             android:visibility="gone"
@@ -73,7 +78,7 @@
             android:id="@+id/switchOutdoor"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Outdoor (śledzenie GPS)"
+            android:text="@string/main_outdoor_switch"
             android:checked="false"
             android:layout_marginBottom="16dp"/>
 
@@ -87,7 +92,7 @@
             app:cardElevation="2dp"
             app:cardCornerRadius="12dp">
 
-            <com.google.android.gms.maps.MapView
+            <com.smart.smartintervaltimer.ScrollSafeMapView
                 android:id="@+id/mapView"
                 android:layout_width="match_parent"
                 android:layout_height="250dp" />
@@ -97,7 +102,7 @@
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnStart"
             style="@style/Widget.Material3.Button"
-            android:text="START"
+            android:text="@string/main_btn_start"
             android:layout_width="match_parent"
             android:layout_height="64dp"
             android:textSize="18sp"
@@ -108,7 +113,7 @@
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnPause"
             style="@style/Widget.Material3.Button.TonalButton"
-            android:text="PAUZA"
+            android:text="@string/main_btn_pause"
             android:layout_width="match_parent"
             android:layout_height="56dp"
             android:layout_marginTop="12dp"
@@ -119,7 +124,7 @@
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnStop"
             style="@style/Widget.Material3.Button.OutlinedButton"
-            android:text="STOP"
+            android:text="@string/main_btn_stop"
             android:layout_width="match_parent"
             android:layout_height="56dp"
             android:layout_marginTop="12dp"
@@ -141,7 +146,7 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnHistory"
                 style="@style/Widget.Material3.Button.OutlinedButton.Icon"
-                android:text="Historia"
+                android:text="@string/main_btn_history"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
@@ -152,7 +157,7 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnSettings"
                 style="@style/Widget.Material3.Button.OutlinedButton.Icon"
-                android:text="Ustawienia"
+                android:text="@string/main_btn_settings"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
@@ -161,45 +166,73 @@
                 app:iconGravity="textStart" />
         </LinearLayout>
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnAbout"
-            style="@style/Widget.Material3.Button.OutlinedButton.Icon"
-            android:text="O aplikacji"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            app:icon="@android:drawable/ic_menu_info_details"
-            app:iconGravity="textStart" />
-
         <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:layout_marginTop="16dp"
-            android:gravity="center">
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnVoice"
-                style="@style/Widget.Material3.Button.TonalButton"
-                android:text="Włącz nasłuchiwanie głosowe"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                app:icon="@android:drawable/ic_btn_speak_now"
-                app:iconGravity="textStart"
-                app:cornerRadius="12dp" />
+                android:orientation="vertical"
+                android:layout_marginTop="16dp"
+                android:gravity="center">
 
-            <TextView
-                android:id="@+id/tvVoiceStatus"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="🎤 Nasłuchiwanie..."
-                android:textSize="14sp"
-                android:textColor="?attr/colorPrimary"
-                android:fontFamily="sans-serif-medium"
-                android:layout_marginTop="8dp"
-                android:visibility="gone"
-                android:alpha="0.9" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnVoice"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:text="@string/main_btn_voice_enable"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:icon="@android:drawable/ic_btn_speak_now"
+                    app:iconGravity="textStart"
+                    app:cornerRadius="12dp" />
+
+                <TextView
+                    android:id="@+id/tvVoiceStatus"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="🎤 Nasłuchiwanie..."
+                    android:textSize="14sp"
+                    android:textColor="?attr/colorPrimary"
+                    android:fontFamily="sans-serif-medium"
+                    android:layout_marginTop="8dp"
+                    android:visibility="gone"
+                    android:alpha="0.9" />
+            </LinearLayout>
+
         </LinearLayout>
+    </ScrollView>
+
+    <!-- Language Spinner in top-left corner -->
+    <Spinner
+        android:id="@+id/spinnerLanguage"
+        android:layout_width="69dp"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|start"
+        android:layout_margin="16dp"
+        android:background="?attr/colorSurface"
+        android:elevation="4dp"
+        android:minWidth="80dp"
+        android:padding="8dp"/>
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="16dp"
+        android:layout_marginEnd="8dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnAbout"
+            style="@style/Widget.Material3.Button.Icon"
+            android:layout_width="52dp"
+            android:layout_height="match_parent"
+            android:contentDescription="@string/about_button"
+            android:gravity="center"
+            app:backgroundTint="?attr/colorSurface"
+            app:icon="@drawable/ic_info_centered"
+            app:iconPadding="0dp"
+            app:iconSize="25dp"
+            app:iconTint="?attr/colorOnSurface" />
 
     </LinearLayout>
-</ScrollView>
+
+</FrameLayout>

@@ -19,6 +19,10 @@ import androidx.activity.OnBackPressedCallback
 
 class SettingsActivity : AppCompatActivity() {
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LocaleHelper.wrapContext(newBase))
+    }
+
     private lateinit var switchRestAfterEach: MaterialSwitch
     private lateinit var rvIntervals: RecyclerView
     private lateinit var etRest: TextInputEditText

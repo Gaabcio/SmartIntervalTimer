@@ -22,7 +22,7 @@
             android:layout_width="0dp"
             android:layout_weight="1"
             android:layout_height="wrap_content"
-            android:text="Historia treningów"
+            android:text="@string/history_title"
             android:textAppearance="@style/TextAppearance.Material3.HeadlineMedium"
             android:textColor="?attr/colorOnSurface" />
 
@@ -31,7 +31,7 @@
             style="@style/Widget.Material3.Button.OutlinedButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Wyczyść"
+            android:text="@string/history_btn_clear"
             app:strokeColor="?attr/colorError"
             android:textColor="?attr/colorError"
             app:icon="@android:drawable/ic_menu_delete"
@@ -43,7 +43,7 @@
         android:id="@+id/tvHistoryHint"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="💡 Przytrzymaj trening, aby usunąć"
+        android:text="@string/history_hint"
         android:textAppearance="@style/TextAppearance.Material3.BodySmall"
         android:textColor="?attr/colorOnSurfaceVariant"
         android:layout_marginBottom="8dp" />
@@ -61,7 +61,7 @@
         android:id="@+id/tvHistoryEmpty"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Brak zapisanych treningów"
+        android:text="@string/history_empty"
         android:visibility="gone"
         android:gravity="center"
         android:textAppearance="@style/TextAppearance.Material3.BodyLarge"

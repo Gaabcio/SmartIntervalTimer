@@ -1,6 +1,7 @@
 package com.smart.smartintervaltimer
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -25,6 +26,10 @@ import java.util.*
 
 class HistoryActivity : AppCompatActivity() {
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LocaleHelper.wrapContext(newBase))
+    }
+
     private lateinit var rvHistory: RecyclerView
     private lateinit var btnClearAll: Button
     private lateinit var tvHistoryEmpty: TextView
@@ -36,6 +41,9 @@ class HistoryActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_history)
+
+        // Ustawianie tytułu ActivityTitle
+        supportActionBar?.title = getString(R.string.history_title)
 
         rvHistory = findViewById(R.id.rvHistory)
         btnClearAll = findViewById(R.id.btnClearAll)
@@ -68,28 +76,29 @@ class HistoryActivity : AppCompatActivity() {
         val item = items.getOrNull(pos) ?: return
         val dateStr = formatTimestamp(item.timestamp)
         MaterialAlertDialogBuilder(this)
-            .setTitle("Usuń rekord")
-            .setMessage("Czy na pewno chcesz usunąć trening z dnia $dateStr?")
-            .setPositiveButton("Usuń") { _, _ ->
+            .setTitle(getString(R.string.history_dialog_delete_title))
+            .setMessage(getString(R.string.history_dialog_delete_message, dateStr))
+            .setPositiveButton(getString(R.string.main_dialog_save)) { _, _ ->
                 lifecycleScope.launch {
                     repo.delete(item)
-                    Toast.makeText(this@HistoryActivity, "Usunięto trening", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@HistoryActivity, getString(R.string.history_toast_deleted), Toast.LENGTH_SHORT).show()
                 }
             }
-            .setNegativeButton("Anuluj", null)
+            .setNegativeButton(getString(R.string.main_dialog_cancel), null)
             .show()
     }
 
     private fun confirmClearAll() {
         MaterialAlertDialogBuilder(this)
-            .setTitle("Wyczyść historię")
-            .setMessage("Czy na pewno usunąć wszystkie zapisane treningi?")
-            .setPositiveButton("Tak") { _, _ ->
+            .setTitle(getString(R.string.history_dialog_confirm_clear_title))
+            .setMessage(getString(R.string.history_dialog_confirm_clear_message))
+            .setPositiveButton(getString(R.string.history_dialog_confirm_clear_yes)) { _, _ ->
                 lifecycleScope.launch {
                     repo.deleteAll()
+                    Toast.makeText(this@HistoryActivity, getString(R.string.history_toast_cleared), Toast.LENGTH_SHORT).show()
                 }
             }
-            .setNegativeButton("Nie", null)
+            .setNegativeButton(getString(R.string.history_dialog_confirm_clear_no), null)
             .show()
     }
 
@@ -137,7 +146,11 @@ class HistoryActivity : AppCompatActivity() {
 
             fun bind(obj: TrainingRecord, pos: Int, onClick: (Int) -> Unit, onLongClick: (Int) -> Unit) {
                 tvDate.text = if (obj.timestamp > 0L) DateFormat.getDateTimeInstance().format(Date(obj.timestamp)) else "-"
-                tvMode.text = obj.mode
+                tvMode.text = if (obj.mode.equals("Outdoor", ignoreCase = true)) {
+                    itemView.context.getString(R.string.history_mode_outdoor)
+                } else {
+                    itemView.context.getString(R.string.history_mode_indoor)
+                }
                 tvDuration.text = formatDuration(obj.durationSec)
                 tvDistance.text = formatDistance(obj.distanceM)
 
