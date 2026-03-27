@@ -4,8 +4,10 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.widget.Button
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.os.*
 import android.speech.RecognizerIntent
@@ -83,10 +85,45 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
     private var googleMap: GoogleMap? = null
     private val routePoints = mutableListOf<LatLng>()
     private var fusedLocationProvider: FusedLocationProviderClient? = null
-    private var locCallback: LocationCallback? = null
     private var backPressedTime: Long = 0
     private val BACK_PRESS_INTERVAL = 2000L
     private val TAG = "MainActivity"
+
+    // LocationService for background GPS tracking
+    private var locationService: LocationService? = null
+    private var isLocationServiceBound = false
+    private val locationServiceConnection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+            val binder = service as LocationService.LocalBinder
+            locationService = binder.getService()
+            isLocationServiceBound = true
+            locationService?.setLocationListener(locationUpdateListener)
+            Log.d(TAG, "LocationService connected")
+        }
+
+        override fun onServiceDisconnected(name: ComponentName?) {
+            locationService = null
+            isLocationServiceBound = false
+            Log.d(TAG, "LocationService disconnected")
+        }
+    }
+
+    private val locationUpdateListener = object : LocationService.LocationUpdateListener {
+        override fun onLocationUpdate(latLng: LatLng, totalDistance: Double) {
+            runOnUiThread {
+                totalDistanceMeters = totalDistance
+                tvLiveDistance.text = formatDistance(totalDistanceMeters)
+            }
+        }
+
+        override fun onRoutePointsUpdate(points: List<LatLng>) {
+            runOnUiThread {
+                routePoints.clear()
+                routePoints.addAll(points)
+                updateRouteOnMap()
+            }
+        }
+    }
 
     private var timerServiceIntent: Intent? = null
     private val timerBroadcastReceiver = object : android.content.BroadcastReceiver() {
@@ -112,6 +149,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
 
     companion object {
         private const val LOCATION_REQUEST_CODE = 222
+        private const val BACKGROUND_LOCATION_REQUEST_CODE = 223
         private const val MAPVIEW_BUNDLE_KEY = "MapViewBundleKey"
         private const val NOTIFICATION_PERMISSION_CODE = 333
         private const val AUDIO_PERMISSION_CODE = 444
@@ -423,6 +461,17 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         }
 
         mapView.onResume()
+        
+        // Update UI with latest data from LocationService when returning to app
+        if (isLocationServiceBound && locationService != null && isOutdoorMode) {
+            totalDistanceMeters = locationService!!.getTotalDistance()
+            tvLiveDistance.text = formatDistance(totalDistanceMeters)
+            
+            val servicePoints = locationService!!.getRoutePoints()
+            routePoints.clear()
+            routePoints.addAll(servicePoints)
+            updateRouteOnMap()
+        }
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
@@ -461,11 +510,21 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
     override fun onStart() {
         super.onStart()
         mapView.onStart()
+        
+        // Rebind to LocationService if we're tracking outdoor
+        if (isOutdoorMode && (isRunning || isPaused) && !isLocationServiceBound) {
+            bindService(
+                Intent(this, LocationService::class.java),
+                locationServiceConnection,
+                Context.BIND_AUTO_CREATE
+            )
+        }
     }
 
     override fun onStop() {
         super.onStop()
         mapView.onStop()
+        // Note: We don't unbind here - let the service continue tracking in background
     }
 
     override fun onPause() {
@@ -481,7 +540,13 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         mapView. onDestroy()
         tts.stop()
         tts.shutdown()
-        stopOutdoorTracking()
+        
+        // Unbind from LocationService but don't stop it (it will stop when training ends)
+        if (isLocationServiceBound) {
+            locationService?.setLocationListener(null)
+            unbindService(locationServiceConnection)
+            isLocationServiceBound = false
+        }
         super.onDestroy()
     }
 
@@ -530,6 +595,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         if (isOutdoorMode) {
             routePoints.clear()
             googleMap?.clear()
+            locationService?.clearRouteData()
         }
     }
 
@@ -544,6 +610,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
                 pauseStartTime = 0L
             }
             isPaused = false
+            // Resume GPS tracking if outdoor mode
+            if (isOutdoorMode) resumeOutdoorTracking()
             if (isWorkPhase) {
                 startWork(resume = true)
             } else {
@@ -588,81 +656,93 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         updateUIButtons()
     }
 
-    // Outdoor obsługa GPS
+    // Outdoor obsługa GPS - now uses LocationService for background tracking
     private fun startOutdoorTracking() {
-        fusedLocationProvider ?: return
+        // Check and request background location permission on Android 10+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            if (ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+                != PackageManager.PERMISSION_GRANTED
+            ) {
+                // Show explanation and request permission
+                AlertDialog.Builder(this)
+                    .setTitle("Uprawnienie do lokalizacji w tle")
+                    .setMessage("Aby śledzić trasę gdy ekran jest wyłączony lub aplikacja w tle, potrzebne jest uprawnienie 'Zezwalaj cały czas' dla lokalizacji.")
+                    .setPositiveButton("OK") { _, _ ->
+                        ActivityCompat.requestPermissions(
+                            this,
+                            arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION),
+                            BACKGROUND_LOCATION_REQUEST_CODE
+                        )
+                    }
+                    .setNegativeButton("Anuluj", null)
+                    .show()
+            }
+        }
 
-        // Włącz warstwę lokalizacji na mapie
-        if (
-            ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
+        // Enable location layer on map
+        if (ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
             == PackageManager.PERMISSION_GRANTED
         ) {
             googleMap?.isMyLocationEnabled = true
         }
 
-        // Nasłuchiwanie pozycji
-        val request = LocationRequest.create().apply {
-            interval = 5000
-            fastestInterval = 2000
-            smallestDisplacement = 5.0f
-            priority = LocationRequest.PRIORITY_HIGH_ACCURACY
+        // Clear previous route data
+        routePoints.clear()
+        totalDistanceMeters = 0.0
+        previousLocation = null
+
+        // Start LocationService for background GPS tracking
+        val serviceIntent = Intent(this, LocationService::class.java).apply {
+            action = LocationService.ACTION_START_TRACKING
         }
-        locCallback = object : LocationCallback() {
-            override fun onLocationResult(result: LocationResult) {
-                val location = result.lastLocation ?: return
-                val latLng = LatLng(location.latitude, location.longitude)
-
-                // ignore poor accuracy readings
-                val accuracy = location.accuracy // meters
-                if (accuracy > 25.0f) {
-                    // ignore very imprecise fixes (tweak threshold as necessary)
-                    return
-                } else {
-                    val currentLoc = android.location.Location("curr")
-                    currentLoc.latitude = location.latitude
-                    currentLoc.longitude = location.longitude
-
-                    previousLocation?.let { prev ->
-                        val added = prev.distanceTo(currentLoc) // meters
-                        // ignore very small jumps (GPS jitter) and unrealistic large jumps
-                        val minAcceptable = 5.0f // meters
-                        val maxAcceptable = 100.0f // meters per update (safety)
-                        if (location.speed < 0.5f) return
-                        if (added >= minAcceptable && added <= maxAcceptable) {
-                            totalDistanceMeters += added.toDouble()
-                        }
-                    }
-                    previousLocation = currentLoc
-                    routePoints.add(latLng)
-                }
-
-                runOnUiThread {
-                    tvLiveDistance.text = formatDistance(totalDistanceMeters)
-                }
-                updateRouteOnMap()
-            }
-        }
-
-        // --- POPRAWKA: sprawdź uprawnienie przed wywołaniem requestLocationUpdates ---
-        if (ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
-            == PackageManager.PERMISSION_GRANTED
-        ) {
-            fusedLocationProvider?.requestLocationUpdates(
-                request, locCallback!!, Looper.getMainLooper()
-            )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            startForegroundService(serviceIntent)
         } else {
-            ActivityCompat.requestPermissions(
-                this,
-                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION),
-                LOCATION_REQUEST_CODE
-            )
+            startService(serviceIntent)
         }
+
+        // Bind to service to receive location updates
+        bindService(
+            Intent(this, LocationService::class.java),
+            locationServiceConnection,
+            Context.BIND_AUTO_CREATE
+        )
+
+        Log.d(TAG, "Started outdoor tracking via LocationService")
     }
 
     private fun stopOutdoorTracking() {
-        fusedLocationProvider?.removeLocationUpdates(locCallback ?: return)
-        locCallback = null
-        previousLocation = null
+        // Stop the LocationService
+        val serviceIntent = Intent(this, LocationService::class.java).apply {
+            action = LocationService.ACTION_STOP_TRACKING
+        }
+        startService(serviceIntent)
+
+        // Unbind from service
+        if (isLocationServiceBound) {
+            locationService?.setLocationListener(null)
+            unbindService(locationServiceConnection)
+            isLocationServiceBound = false
+        }
+        locationService = null
+
+        Log.d(TAG, "Stopped outdoor tracking")
+    }
+
+    private fun pauseOutdoorTracking() {
+        val serviceIntent = Intent(this, LocationService::class.java).apply {
+            action = LocationService.ACTION_PAUSE_TRACKING
+        }
+        startService(serviceIntent)
+        Log.d(TAG, "Paused outdoor tracking")
+    }
+
+    private fun resumeOutdoorTracking() {
+        val serviceIntent = Intent(this, LocationService::class.java).apply {
+            action = LocationService.ACTION_RESUME_TRACKING
+        }
+        startService(serviceIntent)
+        Log.d(TAG, "Resumed outdoor tracking")
     }
 
     // Jednorazowe wycentrowanie mapy na bieżącej lokalizacji (bez śledzenia trasy i liczenia dystansu)
@@ -901,7 +981,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, OnMapRead
         speak(getString(R.string.main_speak_pause))
         updateUIButtons()
         updateNotification()
-        if (isOutdoorMode) stopOutdoorTracking()
+        // Don't stop GPS tracking on pause - just pause it so we continue collecting points
+        if (isOutdoorMode) pauseOutdoorTracking()
     }
 
     private fun stopTimer() {
